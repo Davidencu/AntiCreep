@@ -52,10 +52,10 @@ class NetworkTriageTest {
     // --- NetworkDevice ---
 
     @Test
-    fun `un dispozitiv cu port RTSP sau HTTP deschis este suspect`() {
+    fun `un dispozitiv cu port RTSP deschis este suspect, unul cu doar port web nu`() {
         assertTrue(NetworkDevice("192.168.1.9", listOf(554)).suspect)
         assertTrue(NetworkDevice("192.168.1.9", listOf(8554)).suspect)
-        for (port in HTTP_PORTS) assertTrue(NetworkDevice("192.168.1.9", listOf(port)).suspect)
+        for (port in HTTP_PORTS) assertFalse(NetworkDevice("192.168.1.9", listOf(port)).suspect)
     }
 
     @Test
@@ -125,7 +125,7 @@ class NetworkTriageTest {
             listOf(
                 NetworkDevice("192.168.1.9", listOf(554)),
                 NetworkDevice("192.168.1.1", listOf(80), isGateway = true),
-                NetworkDevice("192.168.1.12", listOf(8080)),
+                NetworkDevice("192.168.1.12", listOf(8080), cameraSign = true),
             )
         )
         assertEquals("192.168.1.9 · porturi 554\n192.168.1.12 · porturi 8080", result.suspectsSummary())
@@ -143,7 +143,8 @@ class NetworkTriageTest {
                 NetworkDevice("192.168.1.9", listOf(80)),
             )
         )
-        assertEquals(listOf("192.168.1.9", "192.168.1.50", "192.168.1.20", "192.168.1.100"), sorted.map { it.address })
+        // doar .50 este suspect (port RTSP); .9 are doar port web, deci intră în ordinea adreselor
+        assertEquals(listOf("192.168.1.50", "192.168.1.9", "192.168.1.20", "192.168.1.100"), sorted.map { it.address })
     }
 
     // --- mergeDevices / normalizeType ---

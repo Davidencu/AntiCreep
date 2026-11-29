@@ -9,6 +9,8 @@ data class Report(
     val result: FusionResult,
     /** Imaginea zonei suspecte (JPEG, cu chenarele desenate), sau null dacă nu s-a găsit niciun punct. */
     val snapshot: ByteArray? = null,
+    /** Raportul a fost creat din modul demonstrație, deci rezultatul este simulat. */
+    val demo: Boolean = false,
 )
 
 const val MAX_NAME_LENGTH = 60

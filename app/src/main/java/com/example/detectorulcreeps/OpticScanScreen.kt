@@ -71,7 +71,7 @@ private class TorchPhase {
 
 @Composable
 fun OpticScanScreen(
-    onResult: (peakScore: Float, snapshot: Bitmap?, zones: Set<String>, angle: AngleVerdict?) -> Unit,
+    onResult: (peakScore: Float, snapshot: Bitmap?, zones: Set<String>, angle: AngleVerdict?, scanned: Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -89,8 +89,11 @@ fun OpticScanScreen(
     }
 
     var torchOn by remember { mutableStateOf(true) }
-    // Modul implicit: blițul clipește și se compară cadrele cu blițul stins și aprins.
-    var differenceMode by remember { mutableStateOf(true) }
+    // Modul implicit: blițul clipește și se compară cadrele cu blițul stins și aprins. Al treilea mod: infraroșu, cu camera frontală.
+    var mode by remember { mutableStateOf(ScanMode.DIFFERENCE) }
+    val differenceMode = mode == ScanMode.DIFFERENCE
+    val infrared = mode == ScanMode.INFRARED
+    val hasFrontCamera = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT) }
     // Giroscopul (sau accelerometrul): în modul diferență, cadrele mișcate nu se suprapun și dau puncte false.
     val motionReader = remember { MotionReader(context) }
     val tooFast by motionReader.tooFast().collectAsStateWithLifecycle(initialValue = false)
@@ -98,6 +101,10 @@ fun OpticScanScreen(
     var state by remember { mutableStateOf(OpticState(0f, 0f, 0f, 0)) }
     // Cadrul cu scorul optic maxim, cu chenarele desenate; apare în ecranul Rezultat.
     var snapshot by remember { mutableStateOf<Bitmap?>(null) }
+    // Cel mai bun scor din toate modurile, scorul imaginii păstrate și dacă s-au analizat destule cadre în vreun mod.
+    var peakBest by remember { mutableStateOf(0f) }
+    var snapshotScore by remember { mutableStateOf(0f) }
+    var enoughFrames by remember { mutableStateOf(false) }
     // Zonele prioritare bifate de utilizator și verificarea unghiului pentru punctul suspect.
     var checkedZones by remember { mutableStateOf(setOf<String>()) }
     var angleRunning by remember { mutableStateOf(false) }
@@ -136,11 +143,20 @@ fun OpticScanScreen(
                 Box(modifier = Modifier.aspectRatio(state.frameAspect).fillMaxSize()) {
                     CameraPreview(
                         torchOn = torchOn,
-                        differenceMode = differenceMode,
+                        mode = mode,
                         tooFast = tooFast,
                         session = session,
-                        onState = { state = it },
-                        onSnapshot = { snapshot = it },
+                        onState = { newState ->
+                            state = newState
+                            if (newState.peakScore > peakBest) peakBest = newState.peakScore
+                            if (newState.frames >= MIN_OPTIC_FRAMES) enoughFrames = true
+                        },
+                        onSnapshot = { bitmap, score ->
+                            if (score >= snapshotScore) {
+                                snapshot = bitmap
+                                snapshotScore = score
+                            }
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -150,7 +166,7 @@ fun OpticScanScreen(
                             val h = maxOf(blob.height * size.height, minSide)
                             drawRect(
                                 color = Color.Red,
-                                topLeft = Offset(blob.centerX * size.width - w / 2, blob.centerY * size.height - h / 2),
+                                topLeft = Offset((if (infrared) 1f - blob.centerX else blob.centerX) * size.width - w / 2, blob.centerY * size.height - h / 2),
                                 size = Size(w, h),
                                 style = Stroke(width = 3.dp.toPx()),
                             )
@@ -169,7 +185,20 @@ fun OpticScanScreen(
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
+            if (infrared && state.tooBright) {
+                Text(
+                    "Prea multă lumină pentru testul în infraroșu: stingeți lumina complet.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
             Text("scor optic %.2f (maxim %.2f), puncte: %d".format(state.filteredScore, state.peakScore, state.blobCount))
+            if (!enoughFrames && state.frames < MIN_OPTIC_FRAMES) {
+                Text(
+                    "Scanare prea scurtă: ${state.frames} din $MIN_OPTIC_FRAMES cadre analizate. Fără ea, rezultatul va fi neconcludent.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             LinearProgressIndicator(progress = { state.filteredScore }, modifier = Modifier.padding(top = 8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -213,32 +242,37 @@ fun OpticScanScreen(
                 }
             }
             Text(
-                if (differenceMode) {
-                    "Blițul clipește: se compară cadrele cu blițul stins și aprins. Țineți telefonul la 30–50 cm " +
-                        "și mișcați-l foarte lent."
-                } else {
-                    "Țineți telefonul la 30–50 cm și mișcați-l lent spre obiectele suspecte, cu blițul aprins."
+                when (mode) {
+                    ScanMode.DIFFERENCE ->
+                        "Blițul clipește: se compară cadrele cu blițul stins și aprins. Țineți telefonul la 30–50 cm " +
+                            "și mișcați-l foarte lent."
+                    ScanMode.SINGLE ->
+                        "Țineți telefonul la 30–50 cm și mișcați-l lent spre obiectele suspecte, cu blițul aprins."
+                    ScanMode.INFRARED ->
+                        "Stingeți lumina complet. Camera frontală caută puncte albe sau violet, ca LED-urile infraroșii ale camerelor " +
+                            "de noapte. Merge doar dacă telefonul nu are filtru IR la camera frontală: încercați întâi cu o telecomandă " +
+                            "de televizor îndreptată spre cameră, ar trebui să vedeți o lumină violet-albă."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
         Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                differenceMode = !differenceMode
-                snapshot = null
-            }) { Text(if (differenceMode) "Mod: diferență" else "Mod: un cadru") }
-            if (!differenceMode) {
+            Button(onClick = { mode = mode.next(hasFrontCamera) }) { Text(mode.label) }
+            if (mode == ScanMode.SINGLE) {
                 Button(onClick = { torchOn = !torchOn }) { Text(if (torchOn) "Bliț: ON" else "Bliț: OFF") }
             }
             Button(onClick = {
                 session++
                 snapshot = null
+                snapshotScore = 0f
+                peakBest = 0f
+                enoughFrames = false
                 angleVerdict = null
             }) { Text("Resetează") }
             Button(onClick = onBack) { Text("Înapoi") }
         }
-        Button(onClick = { onResult(state.peakScore, snapshot, checkedZones, angleVerdict) }, modifier = Modifier.padding(top = 8.dp)) {
+        Button(onClick = { onResult(maxOf(peakBest, state.peakScore), snapshot, checkedZones, angleVerdict, enoughFrames || state.frames >= MIN_OPTIC_FRAMES) }, modifier = Modifier.padding(top = 8.dp)) {
             Text("Continuă: confirmare magnetică")
         }
     }
@@ -247,11 +281,11 @@ fun OpticScanScreen(
 @Composable
 private fun CameraPreview(
     torchOn: Boolean,
-    differenceMode: Boolean,
+    mode: ScanMode,
     tooFast: Boolean,
     session: Int,
     onState: (OpticState) -> Unit,
-    onSnapshot: (Bitmap) -> Unit,
+    onSnapshot: (Bitmap, Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -268,11 +302,14 @@ private fun CameraPreview(
     val currentOnSnapshot by rememberUpdatedState(onSnapshot)
     val phase = remember { TorchPhase() }
     val currentTooFast by rememberUpdatedState(tooFast)
+    val differenceMode = mode == ScanMode.DIFFERENCE
+    val infrared = mode == ScanMode.INFRARED
 
-    DisposableEffect(lifecycleOwner, session, differenceMode) {
+    DisposableEffect(lifecycleOwner, session, mode) {
         val executor = Executors.newSingleThreadExecutor()
         val detector = RetroreflectionDetector()
         val diffDetector = FrameDifferenceDetector()
+        val irDetector = InfraredDetector()
         var lastOff: LumaFrame? = null
         var lastOffAt = 0L
         val processor = OpticProcessor()
@@ -296,8 +333,15 @@ private fun CameraPreview(
                 val upright = rotation % 180 == 0
                 val aspect = if (upright) image.width.toFloat() / image.height else image.height.toFloat() / image.width
                 val frame = image.toLumaFrame()
+                val chroma = if (infrared) image.toChromaPlanes() else null
                 image.close()
-                val raw = if (differenceMode) {
+                var tooBright = false
+                val raw = if (infrared) {
+                    // Camera frontală, fără bliț: puncte foarte luminoase, albe sau violet, într-o încăpere întunecată.
+                    val ir = irDetector.detect(frame, chroma)
+                    tooBright = ir.tooBright
+                    ir.detection
+                } else if (differenceMode) {
                     val now = SystemClock.elapsedRealtime()
                     if (now - phase.changedAt < SETTLE_MS) return@setAnalyzer
                     if (currentTooFast) {
@@ -317,17 +361,19 @@ private fun CameraPreview(
                     detector.detect(frame)
                 }
                 val detection = raw.copy(blobs = raw.blobs.map { it.rotated(rotation) })
-                val state = processor.process(detection, aspect)
+                val state = processor.process(detection, aspect, tooBright)
                 // Imaginea se reface doar când scorul maxim crește, nu la fiecare cadru.
                 if (detection.blobs.isNotEmpty() && state.peakScore > bestPeak) {
                     bestPeak = state.peakScore
-                    currentOnSnapshot(createSnapshot(frame, rotation, detection.blobs))
+                    currentOnSnapshot(createSnapshot(frame, rotation, detection.blobs), state.peakScore)
                 }
                 currentOnState(state)
             }
             provider.unbindAll()
             camera = provider.bindToLifecycle(
-                lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis,
+                lifecycleOwner,
+                if (infrared) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
+                preview, analysis,
             )
         }, ContextCompat.getMainExecutor(context))
         onDispose {
@@ -336,7 +382,7 @@ private fun CameraPreview(
         }
     }
 
-    LaunchedEffect(camera, torchOn, differenceMode) {
+    LaunchedEffect(camera, torchOn, mode) {
         val control = camera?.cameraControl ?: return@LaunchedEffect
         if (differenceMode) {
             var on = true
@@ -348,7 +394,8 @@ private fun CameraPreview(
                 on = !on
             }
         } else {
-            control.enableTorch(torchOn)
+            // În infraroșu (camera frontală) nu există bliț, iar lumina aprinsă ar strica testul.
+            control.enableTorch(torchOn && !infrared)
             phase.on = torchOn
             phase.changedAt = SystemClock.elapsedRealtime()
         }
@@ -363,4 +410,14 @@ private fun ImageProxy.toLumaFrame(): LumaFrame {
     val bytes = ByteArray(buffer.remaining())
     buffer.get(bytes)
     return LumaFrame(width, height, plane.rowStride, bytes)
+}
+
+/** Planurile U și V ale cadrului YUV_420_888, copiate; null dacă formatul nu le dă sau cele două planuri au pași diferiți. */
+private fun ImageProxy.toChromaPlanes(): ChromaPlanes? {
+    if (planes.size < 3) return null
+    val u = planes[1]
+    val v = planes[2]
+    if (u.rowStride != v.rowStride || u.pixelStride != v.pixelStride) return null
+    fun copy(buffer: java.nio.ByteBuffer): ByteArray = ByteArray(buffer.remaining()).also { buffer.get(it) }
+    return ChromaPlanes(copy(u.buffer), copy(v.buffer), width, height, u.rowStride, u.pixelStride)
 }

@@ -165,20 +165,30 @@ data class OpticState(
     val blobs: List<Blob> = emptyList(),
     /** Raportul lățime / înălțime al imaginii afișate. */
     val frameAspect: Float = 0.75f,
+    /** Câte cadre (sau perechi de cadre) au fost analizate de la începutul scanării. */
+    val frames: Int = 0,
+    /** Doar în modul infraroșu: încăperea este prea luminată pentru test. */
+    val tooBright: Boolean = false,
 )
+
+/** Sub atâtea cadre analizate, scanarea optică este prea scurtă ca să conteze. */
+const val MIN_OPTIC_FRAMES = 10
 
 class OpticProcessor(private val alpha: Float = 0.3f) {
     private var filtered = 0f
     private var peak = 0f
+    private var frames = 0
 
     fun reset() {
         filtered = 0f
         peak = 0f
+        frames = 0
     }
 
-    fun process(detection: OpticDetection, frameAspect: Float = 0.75f): OpticState {
+    fun process(detection: OpticDetection, frameAspect: Float = 0.75f, tooBright: Boolean = false): OpticState {
         filtered += alpha * (detection.score - filtered)
         peak = max(peak, filtered)
-        return OpticState(detection.score, filtered, peak, detection.blobs.size, detection.blobs, frameAspect)
+        frames++
+        return OpticState(detection.score, filtered, peak, detection.blobs.size, detection.blobs, frameAspect, frames, tooBright)
     }
 }

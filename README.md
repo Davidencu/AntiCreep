@@ -65,7 +65,7 @@ Totul rulează pe telefon. Imaginile și rapoartele nu pleacă de pe dispozitiv.
 
 **Testare:** 85 de teste unit pe calculator pentru fuziune, magnetometru, detectorul optic și diferența dintre cadre, imagine, validare, triaj de rețea, senzorul de lumină și setări, filtrul de mișcare și verificarea unghiului, zone. Printre ele, teste de integrare pe socket-uri reale (bucla locală) pentru lanțul sondă, baleiere, fuziune. Un test instrumentat pentru baza de date, inclusiv migrarea, care se rulează pe telefon sau emulator. La data scrierii compilează, dar nu a fost rulat în acest mediu.
 
-**Testat pe telefon:** Samsung Galaxy A53. Senzorii telefonului funcționează. Acuratețea detecției nu a fost măsurată, iar triajul de rețea nu are încă o verificare documentată într-o rețea reală.
+**Testat pe telefon:** pe un telefon Android. Senzorii telefonului funcționează. Acuratețea detecției nu a fost măsurată, iar triajul de rețea nu are încă o verificare documentată într-o rețea reală.
 
 ## Cât de bine detectează acum
 
@@ -103,7 +103,7 @@ Aplicația rulează cap-coadă, dar **nu este încă un detector de camere de î
    - Verificarea acurateței raportate de senzor și recalibrare când este scăzută.
 4. **Rezultate incomplete.** În prezent se poate trece la rezultat fără să se fi scanat nimic, iar atunci apare „risc scăzut". Planul cere ca rezultatele parțiale să nu se salveze ca raport complet, plus un avertisment clar.
 5. **Evaluare reală, cerută în plan.** Un set de imagini pozitive și negative (negativele cu LED-uri, șuruburi, orificii), rată de detecție, rată de alarme false, precizie, recall, timp de scanare și consum de baterie, cu scripturi Python (scikit-learn, Matplotlib). Fără măsurători nu se poate spune cât de bine funcționează detecția.
-6. **Verificare pe mai multe telefoane.** Valorile magnetometrului și ale camerei diferă între modele, iar pragurile au fost încercate doar pe A53. Telefoanele fără giroscop nu au verificarea unghiului și folosesc doar accelerometrul pentru viteza de mișcare.
+6. **Verificare pe mai multe telefoane.** Valorile magnetometrului și ale camerei diferă între modele, iar pragurile au fost încercate doar pe un singur telefon. Telefoanele fără giroscop nu au verificarea unghiului și folosesc doar accelerometrul pentru viteza de mișcare.
 7. **Triajul pe Android 17.** Din Android 17 (API 37) aplicația cere permisiunea de rulare „rețea locală". Cererea și refuzul ei nu au fost încă încercate pe un telefon cu această versiune.
 8. **Rapoarte din modul demonstrație.** Rapoartele create din modul demonstrație pot fi confundate cu cele reale. Ar fi utilă marcarea lor sau blocarea salvării.
 

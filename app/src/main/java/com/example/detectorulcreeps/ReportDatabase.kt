@@ -34,7 +34,10 @@ class ReportDatabase(context: Context) :
                 $NETWORK_COMPLETE INTEGER NOT NULL DEFAULT 0,
                 $NETWORK_DEVICES TEXT NOT NULL DEFAULT '',
                 $CHECKED_ZONES TEXT NOT NULL DEFAULT '',
-                $ANGLE_CHECK TEXT
+                $ANGLE_CHECK TEXT,
+                $OPTIC_SCANNED INTEGER NOT NULL DEFAULT 1,
+                $MAGNETIC_SCANNED INTEGER NOT NULL DEFAULT 1,
+                $DEMO INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -53,6 +56,12 @@ class ReportDatabase(context: Context) :
         if (oldVersion < 4) {
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN $CHECKED_ZONES TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE $TABLE ADD COLUMN $ANGLE_CHECK TEXT")
+        }
+        // Versiunea 5 adaugă ce scanări s-au făcut și marcajul de demonstrație; rapoartele vechi apar ca scanate complet.
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN $OPTIC_SCANNED INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN $MAGNETIC_SCANNED INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE $TABLE ADD COLUMN $DEMO INTEGER NOT NULL DEFAULT 0")
         }
     }
 
@@ -110,6 +119,9 @@ class ReportDatabase(context: Context) :
         put(NETWORK_DEVICES, result.networkDevices)
         put(CHECKED_ZONES, result.checkedZones)
         put(ANGLE_CHECK, result.angleCheck?.name)
+        put(OPTIC_SCANNED, if (result.opticScanned) 1 else 0)
+        put(MAGNETIC_SCANNED, if (result.magneticScanned) 1 else 0)
+        put(DEMO, if (demo) 1 else 0)
     }
 
     private fun Cursor.toReport() = Report(
@@ -131,13 +143,16 @@ class ReportDatabase(context: Context) :
             angleCheck = getColumnIndexOrThrow(ANGLE_CHECK).let { i ->
                 if (isNull(i)) null else runCatching { AngleVerdict.valueOf(getString(i)) }.getOrNull()
             },
+            opticScanned = getInt(getColumnIndexOrThrow(OPTIC_SCANNED)) == 1,
+            magneticScanned = getInt(getColumnIndexOrThrow(MAGNETIC_SCANNED)) == 1,
         ),
         snapshot = getColumnIndexOrThrow(SNAPSHOT).let { if (isNull(it)) null else getBlob(it) },
+        demo = getInt(getColumnIndexOrThrow(DEMO)) == 1,
     )
 
     private companion object {
         const val DB_NAME = "rapoarte.db"
-        const val DB_VERSION = 4
+        const val DB_VERSION = 5
         const val TABLE = "reports"
         const val ID = "id"
         const val NAME = "name"
@@ -155,5 +170,8 @@ class ReportDatabase(context: Context) :
         const val NETWORK_DEVICES = "network_devices"
         const val CHECKED_ZONES = "checked_zones"
         const val ANGLE_CHECK = "angle_check"
+        const val OPTIC_SCANNED = "optic_scanned"
+        const val MAGNETIC_SCANNED = "magnetic_scanned"
+        const val DEMO = "demo"
     }
 }

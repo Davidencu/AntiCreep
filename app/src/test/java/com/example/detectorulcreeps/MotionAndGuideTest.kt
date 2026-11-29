@@ -43,6 +43,6 @@ class MotionAndGuideTest {
         assertTrue("Limitări" in titles)
         assertTrue("Despre" in titles)
         assertTrue(guideSections.all { it.paragraphs.isNotEmpty() })
-        assertFalse(guideSections.flatMap { it.paragraphs }.any { "A53" in it })
+        assertFalse(guideSections.flatMap { it.paragraphs }.any { it.isBlank() })
     }
 }

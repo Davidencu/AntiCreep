@@ -43,6 +43,7 @@ fun ResultScreen(
     onSave: suspend (name: String, note: String) -> Unit,
     onRestart: () -> Unit,
     onHistory: () -> Unit,
+    demo: Boolean = false,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
@@ -64,7 +65,27 @@ fun ResultScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("Rezultat", style = MaterialTheme.typography.titleLarge)
-        RiskPanel(result.level)
+        if (demo) {
+            Text(
+                "MOD DEMONSTRAȚIE: rezultat simulat, nu o scanare reală.",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        RiskPanel(result.level, result.inconclusive)
+        result.coverageNote()?.let { note ->
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFE699)).padding(12.dp),
+            ) {
+                Text("Scanare incompletă", style = MaterialTheme.typography.titleSmall, color = Color.Black)
+                Text(
+                    "$note Un rezultat „risc scăzut” fără scanare nu înseamnă că nu există o cameră. Reveniți și scanați.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Black,
+                )
+            }
+        }
 
         ScoreRow("Scor magnetic", result.magneticScore)
         ScoreRow("Scor optic", result.opticScore)
@@ -108,9 +129,17 @@ fun ResultScreen(
                         }
                     }
                 },
-                enabled = !saving,
+                enabled = !saving && !result.noPhysicalScan,
                 modifier = Modifier.padding(top = 8.dp),
             ) { Text("Salvează raportul") }
+            if (result.noPhysicalScan) {
+                Text(
+                    "Raportul nu poate fi salvat: nu s-a făcut nicio scanare optică sau magnetică.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
 
         Row(modifier = Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,18 +169,20 @@ private fun RiskLevel.explanation(): String = when (this) {
 
 /** Panoul colorat cu nivelul de risc. */
 @Composable
-fun RiskPanel(level: RiskLevel) {
+fun RiskPanel(level: RiskLevel, inconclusive: Boolean = false) {
     Column(
         modifier = Modifier
             .padding(vertical = 16.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(level.color())
+            .background(if (inconclusive) Color(0xFFE0E0E0) else level.color())
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(level.label(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.Black)
-        Text(level.explanation(), color = Color.Black, modifier = Modifier.padding(top = 4.dp))
+        Text(if (inconclusive) "NECONCLUDENT" else level.label(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.Black)
+        Text(
+            if (inconclusive) "Scanare incompletă, deci nu se poate spune că riscul este scăzut." else level.explanation(),
+            color = Color.Black, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

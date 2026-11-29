@@ -138,6 +138,7 @@ private fun DeviceRow(device: NetworkDevice) {
                 when {
                     device.suspect -> "${device.address}  ·  SUSPECT"
                     device.isGateway -> "${device.address}  ·  router"
+                    device.possible -> "${device.address}  ·  port web deschis"
                     else -> device.address
                 },
                 style = MaterialTheme.typography.titleSmall,
@@ -147,8 +148,20 @@ private fun DeviceRow(device: NetworkDevice) {
                 else "Porturi deschise: ${device.openPorts.joinToString(", ")}",
                 style = MaterialTheme.typography.bodySmall,
             )
+            device.webInfo?.let { Text("Server web: $it", style = MaterialTheme.typography.bodySmall) }
+            if (device.possible) {
+                Text(
+                    "Fără semne de cameră (probabil imprimantă, televizor sau alt aparat); nu este socotit suspect.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             device.services.forEach {
-                Text("Serviciu mDNS: ${it.name} (${it.type})", style = MaterialTheme.typography.bodySmall)
+                val label = when (it.type) {
+                    SSDP_SERVICE_TYPE -> "UPnP"
+                    ONVIF_SERVICE_TYPE -> "ONVIF"
+                    else -> "Serviciu mDNS"
+                }
+                Text("$label: ${it.name} (${it.type})", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

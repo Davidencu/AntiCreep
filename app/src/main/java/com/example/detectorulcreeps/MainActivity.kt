@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Start, Preparation, NetworkTriage, OpticScan, MagneticScan, Result, History, ReportDetail, Settings, Guide }
+private enum class Screen { Start, Preparation, NetworkTriage, OpticScan, MagneticScan, Result, History, ReportDetail, Settings, Guide, WifiScan }
 
 @Composable
 private fun DetectorApp() {
@@ -61,6 +61,8 @@ private fun DetectorApp() {
     var networkResult by remember { mutableStateOf<NetworkTriageResult?>(null) }
     var checkedZones by remember { mutableStateOf(setOf<String>()) }
     var angleVerdict by remember { mutableStateOf<AngleVerdict?>(null) }
+    var opticScanned by remember { mutableStateOf(true) }
+    var isDemo by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<FusionResult?>(null) }
     var snapshot by remember { mutableStateOf<Bitmap?>(null) }
     var selectedReportId by rememberSaveable { mutableLongStateOf(0L) }
@@ -68,16 +70,24 @@ private fun DetectorApp() {
     val settings = remember { AppSettings(context) }
     val database = remember { ReportDatabase(context) }
     DisposableEffect(database) { onDispose { database.close() } }
+    // Avertizarea de la pornire; rememberSaveable o ține închisă după o rotire a ecranului.
+    var showDisclaimer by rememberSaveable { mutableStateOf(true) }
+    if (showDisclaimer) DisclaimerDialog(onAccept = { showDisclaimer = false })
     when (screen) {
         Screen.Start -> StartScreen(
-            onStart = { screen = Screen.Preparation },
+            onStart = {
+                isDemo = false
+                screen = Screen.Preparation
+            },
             onHistory = { screen = Screen.History },
             onSettings = { screen = Screen.Settings },
             onGuide = { screen = Screen.Guide },
+            onWifiScan = { screen = Screen.WifiScan },
             onDemo = {
                 // Mod de demonstrație: simulează un rezultat RIDICAT (apăsare lungă pe titlu).
                 result = FusionModule(threshold = settings.threshold).fuse(0.9f, 0.9f)
                 snapshot = demoSnapshot()
+                isDemo = true
                 screen = Screen.Result
             },
         )
@@ -93,8 +103,9 @@ private fun DetectorApp() {
             onBack = { screen = Screen.Preparation },
         )
         Screen.OpticScan -> OpticScanScreen(
-            onResult = { peak, opticSnapshot, zones, angle ->
+            onResult = { peak, opticSnapshot, zones, angle, scanned ->
                 opticPeak = peak
+                opticScanned = scanned
                 snapshot = opticSnapshot
                 checkedZones = zones
                 angleVerdict = angle
@@ -103,9 +114,12 @@ private fun DetectorApp() {
             onBack = { screen = Screen.NetworkTriage },
         )
         Screen.MagneticScan -> MagneticScanScreen(
-            onNext = { magneticPeak ->
+            onNext = { magneticPeak, magneticScanned ->
                 result = FusionModule(threshold = settings.threshold).fuse(magneticPeak, opticPeak, networkResult)
-                    .copy(checkedZones = zonesToText(checkedZones), angleCheck = angleVerdict)
+                    .copy(
+                        checkedZones = zonesToText(checkedZones), angleCheck = angleVerdict,
+                        opticScanned = opticScanned, magneticScanned = magneticScanned,
+                    )
                 screen = Screen.Result
             },
             onBack = { screen = Screen.OpticScan },
@@ -124,11 +138,13 @@ private fun DetectorApp() {
                             createdAt = System.currentTimeMillis(),
                             result = current,
                             snapshot = jpeg,
+                            demo = isDemo,
                         )
                     )
                 },
                 onRestart = { screen = Screen.Start },
                 onHistory = { screen = Screen.History },
+                demo = isDemo,
             )
         } ?: LaunchedEffect(Unit) { screen = Screen.Start } // rezultatul se pierde la recrearea activității
         Screen.History -> HistoryScreen(
@@ -140,6 +156,7 @@ private fun DetectorApp() {
             onBack = { screen = Screen.Start },
         )
         Screen.Guide -> GuideScreen(onBack = { screen = Screen.Start })
+        Screen.WifiScan -> WifiScanScreen(onBack = { screen = Screen.Start })
         Screen.Settings -> SettingsScreen(
             database = database,
             onBack = { screen = Screen.Start },
@@ -153,7 +170,14 @@ private fun DetectorApp() {
 }
 
 @Composable
-private fun StartScreen(onStart: () -> Unit, onHistory: () -> Unit, onSettings: () -> Unit, onGuide: () -> Unit, onDemo: () -> Unit) {
+private fun StartScreen(
+    onStart: () -> Unit,
+    onHistory: () -> Unit,
+    onSettings: () -> Unit,
+    onGuide: () -> Unit,
+    onWifiScan: () -> Unit,
+    onDemo: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -170,6 +194,7 @@ private fun StartScreen(onStart: () -> Unit, onHistory: () -> Unit, onSettings: 
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
         )
         Button(onClick = onStart) { Text("Începe scanarea") }
+        Button(onClick = onWifiScan, modifier = Modifier.padding(top = 12.dp)) { Text("Rețele Wi-Fi de cameră") }
         Button(onClick = onHistory, modifier = Modifier.padding(top = 12.dp)) { Text("Istoric rapoarte") }
         Button(onClick = onSettings, modifier = Modifier.padding(top = 12.dp)) { Text("Setări") }
         Button(onClick = onGuide, modifier = Modifier.padding(top = 12.dp)) { Text("Ghid și Despre") }
@@ -177,7 +202,7 @@ private fun StartScreen(onStart: () -> Unit, onHistory: () -> Unit, onSettings: 
 }
 
 @Composable
-private fun MagneticScanScreen(onNext: (Float) -> Unit, onBack: () -> Unit) {
+private fun MagneticScanScreen(onNext: (peak: Float, scanned: Boolean) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val reader = remember { MagnetometerReader(context) }
     var session by remember { mutableIntStateOf(0) }
@@ -241,7 +266,10 @@ private fun MagneticScanScreen(onNext: (Float) -> Unit, onBack: () -> Unit) {
             Button(onClick = onBack) { Text("Înapoi") }
         }
         Button(
-            onClick = { onNext((state as? MagneticState.Scanning)?.peakScore ?: 0f) },
+            onClick = {
+                val scanning = state as? MagneticState.Scanning
+                onNext(scanning?.peakScore ?: 0f, scanning != null)
+            },
             modifier = Modifier.padding(top = 12.dp),
         ) { Text("Vezi rezultatul") }
     }

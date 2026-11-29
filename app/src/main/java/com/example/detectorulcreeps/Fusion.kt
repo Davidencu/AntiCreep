@@ -24,7 +24,27 @@ data class FusionResult(
     val networkDevices: String = "",
     val checkedZones: String = "",
     val angleCheck: AngleVerdict? = null,
-)
+    val opticScanned: Boolean = true,
+    val magneticScanned: Boolean = true,
+) {
+    /** Scanarea optică sau cea magnetică nu s-a făcut (sau a fost prea scurtă). */
+    val incomplete: Boolean get() = !opticScanned || !magneticScanned
+
+    /** Niciun modul fizic nu a scanat: rezultatul nu poate fi salvat ca raport. */
+    val noPhysicalScan: Boolean get() = !opticScanned && !magneticScanned
+
+    /** „Risc scăzut” fără scanare completă nu înseamnă nimic: rezultatul se arată ca neconcludent. */
+    val inconclusive: Boolean get() = level == RiskLevel.LOW && incomplete
+}
+
+/** Ce lipsește din scanare, în cuvinte, sau null dacă ambele scanări s-au făcut. */
+fun FusionResult.coverageNote(): String? {
+    val missing = buildList {
+        if (!opticScanned) add("scanarea optică")
+        if (!magneticScanned) add("scanarea magnetică")
+    }
+    return if (missing.isEmpty()) null else "Nu s-a făcut ${missing.joinToString(" și ")}."
+}
 
 /**
  * Combină modulele. Fiecare modul fizic (magnetic, optic) "semnalează" dacă scorul lui depășește [threshold];

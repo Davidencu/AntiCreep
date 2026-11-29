@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -74,6 +75,8 @@ class SocketHostProber(
     private val pingTimeoutMs: Int = 400,
     private val connectTimeoutMs: Int = 500,
     private val ports: List<Int> = CAMERA_PORTS,
+    /** Porturile pe care se citește răspunsul web; parametru doar ca testele să poată folosi un port liber. */
+    private val webPorts: Collection<Int> = HTTP_PORTS,
 ) : HostProber {
     // Operațiile de socket blochează firul; limita implicită de 64 ar încetini baleierea.
     private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(IO_THREADS)
@@ -84,8 +87,60 @@ class SocketHostProber(
         val outcomes = checks.map { (port, deferred) -> port to deferred.await() }
         val open = outcomes.filter { it.second == PortState.OPEN }.map { it.first }
         val refused = outcomes.any { it.second == PortState.REFUSED }
-        HostProbe(alive = ping.await() || open.isNotEmpty() || refused, openPorts = open)
+        // Pe porturile web se citește ce spune serverul; un port web singur nu face dispozitivul suspect.
+        val openWebPorts = open.filter { it in webPorts }
+        val web = if (openWebPorts.isEmpty()) null else webInfo(address, openWebPorts)
+        HostProbe(
+            alive = ping.await() || open.isNotEmpty() || refused,
+            openPorts = open,
+            cameraSign = web?.cameraSign == true,
+            webInfo = web?.summary(),
+        )
     }
+
+    private suspend fun webInfo(address: String, ports: List<Int>): WebInfo? = coroutineScope {
+        val infos = ports.map { port -> async(io) { fetchWebInfo(address, port) } }.awaitAll().filterNotNull()
+        infos.firstOrNull { it.cameraSign } ?: infos.firstOrNull()
+    }
+
+    /** Pagina principală; dacă nu spune nimic de cameră, două căi obișnuite de flux video (doar tipul conținutului). */
+    private fun fetchWebInfo(address: String, port: Int): WebInfo? {
+        val info = httpGet(address, port, "/")?.let(::parseWebReply) ?: return null
+        if (info.cameraSign) return info
+        for (path in STREAM_PATHS) {
+            val extra = httpGet(address, port, path)?.let(::parseWebReply) ?: continue
+            if (isVideoContentType(extra.contentType)) return info.copy(contentType = extra.contentType)
+        }
+        return info
+    }
+
+    /** Cere o pagină și citește cel mult 2 KB din răspuns; un flux video nu se termină, deci citirea se oprește la timeout. */
+    private fun httpGet(address: String, port: Int, path: String): String? =
+        try {
+            socketFactory.createSocket().use { socket ->
+                socket.connect(InetSocketAddress(address, port), connectTimeoutMs)
+                socket.soTimeout = READ_TIMEOUT_MS
+                socket.getOutputStream().apply {
+                    write("GET $path HTTP/1.0\r\nHost: $address:$port\r\nUser-Agent: AntiCreep\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                    flush()
+                }
+                val buffer = ByteArray(2048)
+                var n = 0
+                try {
+                    val input = socket.getInputStream()
+                    while (n < buffer.size) {
+                        val r = input.read(buffer, n, buffer.size - n)
+                        if (r < 0) break
+                        n += r
+                    }
+                } catch (_: java.net.SocketTimeoutException) {
+                    // ce s-a citit până acum ajunge
+                }
+                if (n == 0) null else String(buffer, 0, n, Charsets.ISO_8859_1)
+            }
+        } catch (e: java.io.IOException) {
+            null
+        }
 
     private fun ping(address: String): Boolean =
         try {
@@ -110,6 +165,7 @@ class SocketHostProber(
 
     private companion object {
         const val IO_THREADS = 160
+        const val READ_TIMEOUT_MS = 1000
     }
 }
 
@@ -222,6 +278,10 @@ class NetworkScanner(private val context: Context) {
 
         val self = local.ownAddress.hostAddress
         val mdns = async { runCatching { MdnsDiscovery(context).discover() }.getOrDefault(emptyList()) }
+        // SSDP (UPnP) și WS-Discovery (ONVIF): găsesc camere care se anunță, chiar fără porturile standard deschise.
+        val multicast = async {
+            runCatching { discoverMulticast(local) }.getOrDefault(emptyList())
+        }
         send(TriageState.Running(0f, emptyList(), "Se sondează rețeaua"))
 
         var probed = emptyList<NetworkDevice>()
@@ -230,8 +290,8 @@ class NetworkScanner(private val context: Context) {
             send(TriageState.Running(step.done.toFloat() / step.total * SWEEP_SHARE, step.devices, "Se sondează rețeaua"))
         }
 
-        send(TriageState.Running(SWEEP_SHARE, probed, "Se caută servicii mDNS"))
-        val devices = mergeDevices(probed, mdns.await(), local.gateway, self)
+        send(TriageState.Running(SWEEP_SHARE, probed, "Se caută servicii mDNS, UPnP și ONVIF"))
+        val devices = mergeDevices(probed, mdns.await() + multicast.await(), local.gateway, self)
         send(
             TriageState.Finished(
                 if (devices.isEmpty()) {
@@ -247,6 +307,17 @@ class NetworkScanner(private val context: Context) {
     }
 
     private fun incomplete(reason: String) = TriageState.Finished(NetworkTriageResult(emptyList(), reason))
+
+    /** Blocarea multicast: fără ea, multe telefoane nu primesc răspunsurile multicast cu ecranul stins sau în economie. */
+    private suspend fun discoverMulticast(local: LocalNetwork): List<MdnsService> {
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val lock = wifi.createMulticastLock("anticreep-multicast").apply { setReferenceCounted(false); acquire() }
+        return try {
+            MulticastDiscovery(local.network.socketFactory, bindSocket = { local.network.bindSocket(it) }).discover()
+        } finally {
+            lock.release()
+        }
+    }
 
     private companion object {
         const val SWEEP_PARALLELISM = 24

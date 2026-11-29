@@ -75,8 +75,15 @@ private fun ReportRow(report: Report, onClick: () -> Unit) {
             Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(report.result.level.color()))
             Column(modifier = Modifier.padding(start = 12.dp)) {
                 Text(report.name, style = MaterialTheme.typography.titleMedium)
+                val tags = listOfNotNull(
+                    if (report.demo) "DEMO" else null,
+                    if (report.result.incomplete) "incomplet" else null,
+                )
                 Text(
-                    "%s · %s".format(formatDate(report.createdAt), report.result.level.label()),
+                    "%s · %s%s".format(
+                        formatDate(report.createdAt), report.result.level.label(),
+                        if (tags.isEmpty()) "" else " · " + tags.joinToString(" · "),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -117,7 +124,17 @@ fun ReportDetailScreen(database: ReportDatabase, reportId: Long, onBack: () -> U
             current == null -> Text("Raportul nu mai există.", modifier = Modifier.padding(top = 24.dp))
             else -> {
                 Text(formatDate(current.createdAt), style = MaterialTheme.typography.bodyMedium)
-                RiskPanel(current.result.level)
+                if (current.demo) {
+                    Text(
+                        "Raport creat din modul demonstrație: rezultat simulat.",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                RiskPanel(current.result.level, current.result.inconclusive)
+                current.result.coverageNote()?.let {
+                    Text("$it Rezultatul nu este complet.", style = MaterialTheme.typography.bodySmall)
+                }
                 ScoreRow("Scor magnetic", current.result.magneticScore)
                 ScoreRow("Scor optic", current.result.opticScore)
                 ScoreRow("Scor combinat", current.result.combinedScore)

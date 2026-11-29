@@ -28,6 +28,7 @@ val guideSections = listOf(
             "3. Scanarea optică: stingeți lumina, țineți telefonul la 30–50 cm și treceți lent pe lângă obiectele suspecte.",
             "4. Confirmarea magnetică: după calibrare, apropiați telefonul de zonele găsite la pasul optic.",
             "5. Rezultatul arată nivelul de risc și motivele; raportul se poate salva în Istoric.",
+            "Separat de scanare, din ecranul Start, „Rețele Wi-Fi de cameră” arată rețelele din jur cu puterea semnalului; unele camere își fac propriul Wi-Fi, cu un nume ca „IPC-…”.",
         ),
     ),
     GuideSection(

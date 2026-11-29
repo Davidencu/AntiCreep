@@ -37,15 +37,31 @@ data class NetworkDevice(
     val openPorts: List<Int> = emptyList(),
     val services: List<DeviceService> = emptyList(),
     val isGateway: Boolean = false,
+    /** Răspunsul web sau numele unui serviciu are semne clare de cameră (cuvinte de cameră sau flux video). */
+    val cameraSign: Boolean = false,
+    /** Ce a spus serverul web al dispozitivului (antetul Server, titlul paginii), pentru afișare. */
+    val webInfo: String? = null,
 ) {
-    /** Un dispozitiv necunoscut care răspunde pe un port de cameră sau anunță un serviciu RTSP. */
+    /**
+     * Un dispozitiv necunoscut este suspect dacă are un port RTSP deschis, anunță un serviciu RTSP sau are semne clare
+     * de cameră. Un port web (80, 8080, 8081) singur nu ajunge: imprimantele, televizoarele și NAS-urile îl au și ele.
+     */
     val suspect: Boolean
-        get() = !isGateway && (openPorts.any { it in CAMERA_PORTS } || services.any { it.type == RTSP_SERVICE_TYPE })
+        get() = !isGateway && (
+            openPorts.any { it in RTSP_PORTS } ||
+                services.any { it.type == RTSP_SERVICE_TYPE || it.type == ONVIF_SERVICE_TYPE } ||
+                cameraSign
+        )
+
+    /** Are un port web deschis, dar fără semne de cameră: nu este socotit suspect. */
+    val possible: Boolean
+        get() = !isGateway && !suspect && openPorts.any { it in HTTP_PORTS }
 
     fun describe(): String = buildList {
         add(address)
         if (openPorts.isNotEmpty()) add("porturi ${openPorts.joinToString(", ")}")
         if (services.isNotEmpty()) add(services.joinToString(", ") { "${it.name} (${it.type})" })
+        webInfo?.let { add("web: $it") }
     }.joinToString(" · ")
 }
 
@@ -73,7 +89,12 @@ sealed interface TriageState {
 }
 
 /** Răspunsul unei adrese la sondare. */
-data class HostProbe(val alive: Boolean, val openPorts: List<Int> = emptyList())
+data class HostProbe(
+    val alive: Boolean,
+    val openPorts: List<Int> = emptyList(),
+    val cameraSign: Boolean = false,
+    val webInfo: String? = null,
+)
 
 interface HostProber {
     suspend fun probe(address: String): HostProbe
@@ -114,7 +135,12 @@ fun sweep(
     val found = mutableListOf<NetworkDevice>()
     repeat(hosts.size) { index ->
         val (host, probe) = results.receive()
-        if (probe.alive) found += NetworkDevice(host, probe.openPorts.sorted(), isGateway = host == gateway)
+        if (probe.alive) {
+            found += NetworkDevice(
+                host, probe.openPorts.sorted(), isGateway = host == gateway,
+                cameraSign = probe.cameraSign, webInfo = probe.webInfo,
+            )
+        }
         send(SweepProgress(index + 1, hosts.size, sortDevices(found)))
     }
 }
@@ -161,8 +187,10 @@ fun mergeDevices(
         if (service.address == self) continue
         val device = byAddress[service.address] ?: NetworkDevice(service.address, isGateway = service.address == gateway)
         val entry = DeviceService(service.type, service.name)
+        // Un nume de serviciu cu cuvinte de cameră („IP Camera”, „Hikvision”) este un semn clar, chiar pe _http._tcp.
         byAddress[service.address] =
-            if (entry in device.services) device else device.copy(services = device.services + entry)
+            if (entry in device.services) device
+            else device.copy(services = device.services + entry, cameraSign = device.cameraSign || looksLikeCamera(entry.name))
     }
     return sortDevices(byAddress.values)
 }

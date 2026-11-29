@@ -38,7 +38,7 @@ class NetworkTriageIntegrationTest {
 
     /** Deschide un port de cameră real; sare testul dacă toate sunt ocupate sau cer drepturi de root. */
     private fun listenOnCameraPort(): ServerSocket {
-        for (port in listOf(8081, 8080, 8554, 80, 554)) {
+        for (port in RTSP_PORTS.reversed()) {
             runCatching { listen(port) }.getOrNull()?.let { return it }
         }
         assumeTrue("niciun port de cameră nu este liber", false)
@@ -128,5 +128,109 @@ class NetworkTriageIntegrationTest {
         val fused = FusionModule().fuse(0.9f, 0f, NetworkTriageResult(devices))
         assertEquals(RiskLevel.HIGH, fused.level)
         assertTrue(fused.networkDevices.contains("Camera sufragerie"))
+    }
+
+    // --- răspunsul web: un port web singur nu face dispozitivul suspect ---
+
+    /** Un server HTTP minimal: la fiecare conexiune citește cererea și trimite [response], apoi închide. */
+    private fun serveHttp(response: String): ServerSocket {
+        val server = listen()
+        Thread {
+            while (!server.isClosed) {
+                try {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 500
+                        runCatching { socket.getInputStream().read(ByteArray(1024)) }
+                        socket.getOutputStream().apply { write(response.toByteArray(Charsets.ISO_8859_1)); flush() }
+                    }
+                } catch (e: java.io.IOException) {
+                    return@Thread
+                }
+            }
+        }.apply { isDaemon = true }.start()
+        return server
+    }
+
+    private fun webProber(port: Int) =
+        SocketHostProber(SocketFactory.getDefault(), ports = listOf(port), webPorts = listOf(port))
+
+    @Test
+    fun `un server web cu antet de camera are semn de camera`() = runBlocking {
+        val server = serveHttp("HTTP/1.0 200 OK\r\nServer: Hikvision-Webs\r\nContent-Type: text/html\r\n\r\n<html></html>")
+        val probe = webProber(server.localPort).probe(loopback)
+        assertEquals(listOf(server.localPort), probe.openPorts)
+        assertTrue(probe.cameraSign)
+        assertTrue(probe.webInfo!!.contains("Hikvision"))
+    }
+
+    @Test
+    fun `un flux MJPEG are semn de camera chiar fara cuvinte de camera`() = runBlocking {
+        val server = serveHttp("HTTP/1.0 200 OK\r\nContent-Type: multipart/x-mixed-replace;boundary=x\r\n\r\n--x")
+        assertTrue(webProber(server.localPort).probe(loopback).cameraSign)
+    }
+
+    @Test
+    fun `o imprimanta cu port web deschis nu are semn de camera si nu e suspecta`() = runBlocking {
+        val server = serveHttp("HTTP/1.0 200 OK\r\nServer: HP HTTP Server\r\nContent-Type: text/html\r\n\r\n<title>HP LaserJet</title>")
+        val probe = webProber(server.localPort).probe(loopback)
+        assertTrue(probe.alive)
+        assertFalse(probe.cameraSign)
+
+        val device = NetworkDevice(loopback, probe.openPorts, cameraSign = probe.cameraSign, webInfo = probe.webInfo)
+        assertFalse(device.suspect)
+        assertFalse(NetworkTriageResult(listOf(device)).hint)
+    }
+
+    @Test
+    fun `un port web care nu raspunde nu are semn de camera`() = runBlocking {
+        val server = listen() // acceptă conexiuni, dar nu trimite nimic
+        val probe = webProber(server.localPort).probe(loopback)
+        assertEquals(listOf(server.localPort), probe.openPorts)
+        assertFalse(probe.cameraSign)
+    }
+
+    /** Ca [serveHttp], dar răspunsul depinde de calea cerută (prima linie a cererii). */
+    private fun serveRoutes(routes: Map<String, String>, default: String): ServerSocket {
+        val server = listen()
+        Thread {
+            while (!server.isClosed) {
+                try {
+                    server.accept().use { socket ->
+                        socket.soTimeout = 500
+                        val head = runCatching { String(socket.getInputStream().let { s -> ByteArray(1024).also { s.read(it) } }, Charsets.ISO_8859_1) }
+                            .getOrDefault("")
+                        val path = head.lineSequence().firstOrNull()?.split(' ')?.getOrNull(1)
+                        val response = routes[path] ?: default
+                        socket.getOutputStream().apply { write(response.toByteArray(Charsets.ISO_8859_1)); flush() }
+                    }
+                } catch (e: java.io.IOException) {
+                    return@Thread
+                }
+            }
+        }.apply { isDaemon = true }.start()
+        return server
+    }
+
+    @Test
+    fun `o camera care serveste imagine doar pe snapshot jpg este gasita`() = runBlocking {
+        val page = "HTTP/1.0 200 OK\r\nServer: lighttpd\r\nContent-Type: text/html\r\n\r\n<title>Home</title>"
+        val server = serveRoutes(
+            routes = mapOf("/snapshot.jpg" to "HTTP/1.0 200 OK\r\nContent-Type: image/jpeg\r\n\r\n"),
+            default = page,
+        )
+        val probe = webProber(server.localPort).probe(loopback)
+        assertTrue(probe.cameraSign)
+    }
+
+    @Test
+    fun `fiecare cale documentata este incercata`() {
+        assertEquals(setOf("/video", "/mjpeg", "/snapshot.jpg", "/live"), STREAM_PATHS.toSet() - "/mjpg/video.mjpg")
+    }
+
+    @Test
+    fun `un dispozitiv fara niciun flux pe caile incercate nu are semn de camera`() = runBlocking {
+        val page = "HTTP/1.0 404 Not Found\r\nServer: lighttpd\r\nContent-Type: text/html\r\n\r\n<title>Nu exista</title>"
+        val server = serveRoutes(routes = emptyMap(), default = page)
+        assertFalse(webProber(server.localPort).probe(loopback).cameraSign)
     }
 }

@@ -145,6 +145,9 @@ class ReportDatabaseTest {
         assertEquals("", migrated.result.networkDevices)
         assertEquals("", migrated.result.checkedZones)
         assertEquals(null, migrated.result.angleCheck)
+        assertTrue(migrated.result.opticScanned)
+        assertTrue(migrated.result.magneticScanned)
+        assertFalse(migrated.demo)
 
         // Baza migrată acceptă rapoarte noi.
         val id = db.create(report(result = fusion.fuse(0f, 0f, NetworkTriageResult(emptyList()))))
