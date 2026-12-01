@@ -25,7 +25,8 @@ fun Blob.rotated(degrees: Int): Blob = when (((degrees % 360) + 360) % 360) {
     else -> this
 }
 
-data class OpticDetection(val score: Float, val blobs: List<Blob>)
+/** [candidates]: câte puncte erau înainte de unire; penalizarea pentru aglomerație se calculează din el. */
+data class OpticDetection(val score: Float, val blobs: List<Blob>, val candidates: Int = blobs.size)
 
 /**
  * Detector clasic de retroreflexie: cu blițul aprins, lentila unei camere reflectă lumina înapoi
@@ -109,10 +110,10 @@ class RetroreflectionDetector(
 }
 
 /** Scorul unei liste de puncte: cel mai rotund punct, penalizat când sunt multe (mai probabil reflexii). */
-fun detectionOf(blobs: List<Blob>): OpticDetection {
+fun detectionOf(blobs: List<Blob>, display: List<Blob> = blobs): OpticDetection {
     if (blobs.isEmpty()) return OpticDetection(0f, emptyList())
     val best = blobs.maxOf { it.score }
-    return OpticDetection(best / (1f + 0.25f * (blobs.size - 1)), blobs)
+    return OpticDetection(best / (1f + 0.25f * (blobs.size - 1)), display, blobs.size)
 }
 
 /**
@@ -141,6 +142,10 @@ fun differenceFrame(off: LumaFrame, on: LumaFrame): LumaFrame? {
 class FrameDifferenceDetector(
     diffThreshold: Int = 80,
     private val minOnBrightness: Int = 200,
+    /** Un punct deja mai luminos decât atât în cadrul cu blițul stins este o sursă de lumină (bec, LED), nu o lentilă. */
+    private val maxOffBrightness: Int = 150,
+    /** Cât trebuie să iasă punctul în evidență față de împrejurimi în cadrul cu blițul aprins. */
+    private val minContrast: Int = 80,
 ) {
     private val detector = RetroreflectionDetector(threshold = diffThreshold)
 
@@ -149,9 +154,10 @@ class FrameDifferenceDetector(
         val kept = detector.detect(diff).blobs.filter { blob ->
             val x = (blob.centerX * on.width).toInt().coerceIn(0, on.width - 1)
             val y = (blob.centerY * on.height).toInt().coerceIn(0, on.height - 1)
-            on.at(x, y) >= minOnBrightness
+            on.at(x, y) >= minOnBrightness && isNotLightSource(off, blob, maxOffBrightness) && isIsolated(on, blob, minContrast)
         }
-        return detectionOf(kept)
+        // Punctele apropiate se unesc într-un singur chenar, dar scorul ține cont de câte erau.
+        return detectionOf(kept, display = mergeBlobs(kept))
     }
 }
 

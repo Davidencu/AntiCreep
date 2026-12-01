@@ -221,7 +221,7 @@ const D = (f) => path.join(__dirname, f);
 {
   const s = pres.addSlide({ masterName: 'CONTINUT' });
   title(s, 'Stadiul proiectului');
-  const stats = [['136', 'teste automate trec'], ['11', 'ecrane'], ['7', 'senzori și actuatoare']];
+  const stats = [['153', 'teste automate trec'], ['11', 'ecrane'], ['7', 'senzori și actuatoare']];
   stats.forEach(([n, l], i) => {
     const x = 0.6 + i * 4.1;
     s.addShape(pres.ShapeType.roundRect, { x, y: 1.6, w: 3.9, h: 1.9, rectRadius: 0.12, fill: { color: C.background2 }, line: { color: C.background2 }, objectName: 'Cifra ' + l });

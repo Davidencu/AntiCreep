@@ -8,6 +8,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +47,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    DetectorApp()
+                    // De la Android 15 aplicația se desenează sub barele sistemului; padding-ul ține butoanele deasupra lor.
+                    Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+                        DetectorApp()
+                    }
                 }
             }
         }

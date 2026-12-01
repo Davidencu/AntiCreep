@@ -152,11 +152,12 @@ c.push(sec('11. Rețele Wi-Fi de cameră'));
 c.push(b('Listează rețelele Wi-Fi din jur cu puterea semnalului; cele cu nume de cameră („IPC-…”, „YI-…”, „Camera-…”) apar primele',1));
 c.push(b('Nu intră în nivelul de risc: o rețea cu nume de cameră poate fi a unui vecin. Android limitează scanările la 4 la fiecare 2 minute',1));
 c.push(h2('3.1 Stadiul implementării'));
-c.push(p('Tabelul de mai jos arată ce funcționează deja în aplicație și ce urmează. Codul compilează și are 136 de teste unitare care trec; senzorii au fost verificați pe un telefon Android, dar acuratețea detecției nu a fost măsurată, iar triajul de rețea nu are încă o verificare într-o rețea reală.'));
+c.push(p('Tabelul de mai jos arată ce funcționează deja în aplicație și ce urmează. Codul compilează și are 153 de teste unitare care trec; senzorii au fost verificați pe un telefon Android, dar acuratețea detecției nu a fost măsurată, iar triajul de rețea nu are încă o verificare într-o rețea reală.'));
 c.push(table([3800,1700,4138],['Funcționalitate','Stare','Observații'],[
  ['Start, Pregătire, Triaj de rețea, Scanare optică, Confirmare magnetică, Rezultat','implementat','11 ecrane în total, cu Istoric, Detalii raport, Setări, Ghid și Rețele Wi-Fi de cameră'],
  ['Magnetometru: calibrare, filtru, prag adaptiv, scor','implementat','Pragurile se reglează după testele pe telefon'],
  ['Retroreflexie prin diferența dintre cadre (F6)','implementat','Blițul clipește (500 ms aprins, 500 ms stins); rămâne și modul cu un singur cadru'],
+ ['Filtre pentru alarme false la scanarea optică','implementat','Se resping becurile (deja luminoase fără bliț) și sclipirile pe fond luminos; chenarele apropiate se unesc; se confirmă doar punctele care rămân în același loc'],
  ['Imaginea zonei suspecte, cu chenar roșu','implementat','Salvată și în raport'],
  ['Rapoarte CRUD în SQLite','implementat','Creare, listare, editare, ștergere'],
  ['Fuziune: module fizice și indiciul de rețea R','implementat','Rețeaua poate doar să ridice nivelul; un triaj incomplet nu îl coboară'],

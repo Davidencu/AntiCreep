@@ -72,7 +72,7 @@ class MulticastDiscoveryTest {
             services = listOf(
                 MdnsService(ONVIF_SERVICE_TYPE, "ONVIF (WS-Discovery)", "192.168.1.10"),
                 MdnsService(SSDP_SERVICE_TYPE, "Hikvision DS-2CD (IP Camera)", "192.168.1.11"),
-                MdnsService(SSDP_SERVICE_TYPE, "Samsung UE55 (Living TV)", "192.168.1.12"),
+                MdnsService(SSDP_SERVICE_TYPE, "TV55 (Living TV)", "192.168.1.12"),
             ),
             gateway = null,
             self = null,

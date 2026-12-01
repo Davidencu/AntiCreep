@@ -68,7 +68,7 @@ children.push(p(
   'folosind doar telefonul. Este o verificare preliminară, nu o garanție: un rezultat „risc scăzut” nu înseamnă că nu există o cameră.'));
 children.push(lead('Cele trei verificări.', 'Scanarea merge de la larg la îngust, ca utilizatorul să nu fie nevoit să verifice fiecare colț al încăperii:'));
 children.push(li('Triaj de rețea. Aplicația caută în rețeaua Wi-Fi locală dispozitive care se comportă ca o cameră: ping pe adresele subrețelei, conectare pe porturile 554, 8554, 80, 8080 și 8081, căutare de servicii mDNS (_rtsp._tcp și _http._tcp) și descoperire multicast SSDP (UPnP) și WS-Discovery (ONVIF), la care camerele răspund direct. Routerul nu este considerat suspect. Un port web singur (80, 8080, 8081) nu face un dispozitiv suspect, pentru că și imprimantele și televizoarele îl au: aplicația citește răspunsul serverului și caută semne de cameră (cuvinte ca „IP Camera” sau „Hikvision”, un flux video).'));
-children.push(li('Scanare optică. Blițul clipește (500 ms aprins, 500 ms stins), iar aplicația compară cadrul cu blițul aprins cu cel stins. Lentila unei camere reflectă lumina înapoi spre telefon (retroreflexie) și apare doar cu blițul, în timp ce becurile și ferestrele dispar din diferență. Se păstrează punctele mici, rotunde și foarte luminoase, încadrate cu roșu.'));
+children.push(li('Scanare optică. Blițul clipește (500 ms aprins, 500 ms stins), iar aplicația compară cadrul cu blițul aprins cu cel stins. Lentila unei camere reflectă lumina înapoi spre telefon (retroreflexie) și apare doar cu blițul, în timp ce becurile și ferestrele dispar din diferență. Se păstrează punctele mici, rotunde și foarte luminoase, încadrate cu roșu. Pentru mai puține alarme false, un punct se păstrează doar dacă: nu era deja luminos în cadrul cu blițul stins (altfel este un bec sau un LED, nu o lentilă), iese în evidență față de împrejurimi (sticla unei lentile este întunecată, o sclipire pe metal sau pe un corp alb lucios nu) și rămâne în același loc de la un cadru la altul. Punctele apropiate se unesc într-un singur chenar, cel mult trei pe imagine, iar o scenă cu multe puncte luminoase primește un scor mai mic.'));
 children.push(li('Confirmare magnetică. După o calibrare de 3 secunde pe fundalul încăperii, magnetometrul semnalează un câmp anormal lângă un obiect, ca indiciu al unui aparat electronic activ.'));
 children.push(lead('Rezultatul.',
   'Fiecare modul fizic (optic, magnetic) „semnalează” când scorul lui, din intervalul [0, 1], ajunge la prag (0,50 implicit, reglabil între 0,30 și 0,80). ' +
@@ -127,7 +127,7 @@ children.push(h2('2.5. Motivația echipei'));
 children.push(p(
   'Proiectul reunește mai multe domenii: aplicații Android cu senzori, procesare de imagine, rețele, baze de date locale și testare automată. ' +
   'Fiecare componentă poate fi verificată cu măsurători concrete: scorul optic al unui punct de test, detectarea unui dispozitiv cunoscut în rețea, abaterea magnetică față de fundal. ' +
-  'Aplicația are 136 de teste automate care trec pe calculator. Acuratețea detecției pe scenarii reale nu a fost însă măsurată încă.'));
+  'Aplicația are 153 de teste automate care trec pe calculator. Acuratețea detecției pe scenarii reale nu a fost însă măsurată încă.'));
 
 // ---------------------------------------------------------------- 3. Stadiul actual
 children.push(h1('3. Stadiul actual'));

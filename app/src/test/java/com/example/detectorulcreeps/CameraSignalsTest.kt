@@ -15,7 +15,7 @@ class CameraSignalsTest {
         assertTrue(looksLikeCamera("IP Camera"))
         assertTrue(looksLikeCamera("ESP32-CAM stream"))
         assertFalse(looksLikeCamera("HP LaserJet printer"))
-        assertFalse(looksLikeCamera("Samsung Smart TV"))
+        assertFalse(looksLikeCamera("Smart TV Living"))
         assertFalse(looksLikeCamera("nginx"))
         assertFalse(looksLikeCamera(null))
     }

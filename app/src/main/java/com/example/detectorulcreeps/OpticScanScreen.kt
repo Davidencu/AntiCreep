@@ -19,11 +19,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -69,6 +74,7 @@ private class TorchPhase {
     @Volatile var changedAt: Long = 0L
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OpticScanScreen(
     onResult: (peakScore: Float, snapshot: Bitmap?, zones: Set<String>, angle: AngleVerdict?, scanned: Boolean) -> Unit,
@@ -174,6 +180,11 @@ fun OpticScanScreen(
                     }
                 }
             }
+            // Textele și controalele se derulează într-o zonă cu înălțime limitată, ca butoanele de jos să rămână vizibile.
+            Column(
+                modifier = Modifier.heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             Text(
                 if (state.blobCount > 0) "Punct luminos detectat" else "Niciun punct luminos",
                 style = MaterialTheme.typography.titleMedium,
@@ -256,8 +267,13 @@ fun OpticScanScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            }
         }
-        Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            modifier = Modifier.padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Button(onClick = { mode = mode.next(hasFrontCamera) }) { Text(mode.label) }
             if (mode == ScanMode.SINGLE) {
                 Button(onClick = { torchOn = !torchOn }) { Text(if (torchOn) "Bliț: ON" else "Bliț: OFF") }
@@ -310,6 +326,7 @@ private fun CameraPreview(
         val detector = RetroreflectionDetector()
         val diffDetector = FrameDifferenceDetector()
         val irDetector = InfraredDetector()
+        val tracker = BlobTracker()
         var lastOff: LumaFrame? = null
         var lastOffAt = 0L
         val processor = OpticProcessor()
@@ -358,9 +375,13 @@ private fun CameraPreview(
                     if (off == null || now - lastOffAt > MAX_OFF_AGE_MS) return@setAnalyzer
                     diffDetector.detect(off, frame) ?: return@setAnalyzer
                 } else {
-                    detector.detect(frame)
+                    // Un singur cadru nu poate deosebi un bec după cadrul stins, dar contrastul local și unirea chenarelor se aplică.
+                    val kept = detector.detect(frame).blobs.filter { isIsolated(frame, it) }
+                    detectionOf(kept, display = mergeBlobs(kept))
                 }
-                val detection = raw.copy(blobs = raw.blobs.map { it.rotated(rotation) })
+                // Doar punctele care rămân în același loc de la un cadru la altul se afișează și contează.
+                val stable = confirmedDetection(raw, tracker.update(raw.blobs))
+                val detection = stable.copy(blobs = stable.blobs.map { it.rotated(rotation) })
                 val state = processor.process(detection, aspect, tooBright)
                 // Imaginea se reface doar când scorul maxim crește, nu la fiecare cadru.
                 if (detection.blobs.isNotEmpty() && state.peakScore > bestPeak) {

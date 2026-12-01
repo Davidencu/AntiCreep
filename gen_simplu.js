@@ -119,6 +119,7 @@ c.push(sec('4. Scanare optică (cameră + bliț + ecran)'));
 c.push(b('Previzualizare video; blițul clipește, iar aplicația compară cadrele cu blițul stins și aprins',1));
 c.push(b('Avertizare „mișcați mai lent” de la giroscop; cadrele mișcate sunt ignorate',1));
 c.push(b('Mod infraroșu cu camera frontală: într-o încăpere întunecată caută puncte albe sau violet, ca LED-urile infraroșii ale camerelor de noapte',1));
+c.push(b('Filtre pentru alarme false: se resping becurile și sclipirile pe fond luminos, chenarele apropiate se unesc, iar un punct trebuie să rămână în același loc ca să fie confirmat',1));
 c.push(b('Dacă scanarea optică e prea scurtă (sub 10 cadre analizate), rezultatul se arată ca neconcludent, nu ca risc scăzut',1));
 c.push(b('Verificarea unghiului: la un punct suspect, telefonul se înclină 15–25°; dacă punctul dispare, se comportă ca o lentilă',1));
 c.push(b('Lista zonelor prioritare (detector de fum, prize, ceasuri, rame, oglinzi...), cu bife salvate în raport',1));
