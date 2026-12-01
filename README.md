@@ -8,19 +8,63 @@ Proiect pentru SMA/CHS, de Popa Tijana și Păun David.
 
 ## Motivația proiectului
 
-Utilizarea camerelor video miniaturale în spații private, precum hoteluri, apartamente închiriate sau vestiare, reprezintă o posibilă problemă de confidențialitate. Identificarea acestora este dificilă, deoarece pot fi camuflate în obiecte obișnuite, pot funcționa fără conexiune la rețeaua Wi-Fi sau pot stoca înregistrările local. Echipamentele specializate de detecție pot fi costisitoare și mai puțin accesibile utilizatorilor obișnuiți.
+Camerele miniaturale pot fi ascunse în obiecte obișnuite: detectoare de fum, ceasuri digitale, încărcătoare USB, purificatoare de aer sau decorațiuni de perete [6], [7]. Într-un spațiu de cazare închiriat, oaspetele nu controlează ce se află în încăpere.
 
-Proiectul **AntiCreep** urmărește dezvoltarea unei aplicații Android care utilizează componentele hardware disponibile pe un smartphone pentru a identifica indicii ale existenței unor camere ascunse. Soluția combină analiza optică a retroreflexiei lentilelor, scanarea rețelei locale și analiza câmpului magnetic, urmând să integreze și metode de inteligență artificială pentru clasificarea obiectelor suspecte.
+Problema este recunoscută de platforme și de lege. Airbnb a interzis, din 30 aprilie 2024, camerele de securitate din interiorul locuințelor din anunțuri, indiferent de locul lor, de scop sau de faptul că au fost anunțate în prealabil [1]. În România, a fotografia, a filma sau a asculta o persoană într-o locuință sau într-o încăpere fără drept este infracțiunea de violare a vieții private, iar montarea de aparate de înregistrare în acest scop are pedeapsă mai mare [2]. Legea și regulile platformelor nu ajută însă un oaspete care vrea să afle, în seara sosirii, dacă încăperea are o cameră.
 
-Un obiectiv important este reducerea alarmelor false și furnizarea unor rezultate explicabile, însoțite de niveluri de incertitudine și recomandări pentru utilizator. Procesarea locală a datelor contribuie, de asemenea, la protejarea confidențialității.
+### Amploarea problemei
 
-AntiCreep nu își propune să înlocuiască echipamentele profesionale de detecție, ci să ofere un instrument accesibil de verificare preliminară.
+Lucrările de cercetare descriu apariția camerelor ascunse în hoteluri și în locuințe închiriate ca pe o problemă serioasă de confidențialitate. Autorii SCamF vorbesc despre incidente tot mai dese în care imagini ale unor persoane din spații sensibile, cum sunt camerele de hotel sau locuințele închiriate prin Airbnb, sunt transmise prin camere wireless ușor de instalat [3]. Autorul unui articol SANS descrie drept situație tipică un proprietar fără cunoștințe avansate, care folosește camere ieftine, conectate la rețeaua locală [6].
 
-## Stadiul actual al soluțiilor existente (State of the Art)
+Proiectul nu folosește cifre despre cât de des apar camerele ascunse în cazări, pentru că nu a existat o sursă verificabilă pentru ele.
 
-Pe platforma Android există deja numeroase aplicații destinate identificării camerelor ascunse. Acestea utilizează în general camera telefonului, blițul, magnetometrul, conexiunile Wi-Fi și Bluetooth. Printre soluțiile relevante se numără:
+### Ce scapă metodelor existente
 
-### Aplicații dedicate detecției camerelor ascunse
+- **Omul singur le găsește greu.** În studiul LAPD, cu 379 de participanți, căutarea cu ochiul liber a găsit doar 46,0% din camerele ascunse [4]. Cifra este cea din rezumatul autorilor; pagina proiectului nu spune cum este definită rata de detecție.
+- **Metodele care ajută au și ele limite.** Autorii SCamF scriu că majoritatea detectoarelor comerciale (cele RF și cele de lentile) nu sunt ușor de folosit, au acuratețe slabă și cer un aparat separat [3]. Scanarea rețelei vede doar camerele din aceeași rețea: hotelurile izolează adesea clienții, iar o cameră care înregistrează local sau stă într-o rețea separată nu apare [6], [7]. Analiza traficului Wi-Fi acoperă doar camerele care transmit video în direct [3]. Autorii SCamF recomandă ca aceste metode să fie completate cu metode bazate pe semnale RF sau pe proprietățile optice ale lentilei [3].
+- **Alternativele cer hardware rar.** Metoda LAPD cere un senzor time-of-flight, care nu este încă răspândit pe telefoane, și durează aproximativ un minut pe obiect [5].
+
+### De ce un telefon obișnuit
+
+Telefonul este la îndemâna oricui și are deja camera, blițul, magnetometrul, giroscopul și radioul Wi-Fi. Un instrument care folosește doar componente uzuale poate fi folosit de mai mulți oameni, pe mai multe telefoane, fără aparate suplimentare. Totul rulează local, deci imaginile și rapoartele nu pleacă de pe telefon.
+
+### Rezultatul trebuie explicat
+
+Un detector care spune doar „cameră găsită" sau „nimic" nu ajută un utilizator care nu știe ce să verifice mai departe, iar o alarmă falsă poate speria degeaba. De aceea AntiCreep arată ce modul a semnalat și de ce, încadrează punctele suspecte pe imagine și dă o listă de zone obișnuite de verificat, cu bife, ca să nu rămână colțuri uitate.
+
+### Obiective
+
+- O primă verificare rapidă a unei camere de cazare, făcută cu un telefon obișnuit, fără aparate suplimentare.
+- Combinarea mai multor metode într-un singur nivel de risc, ca limitele uneia să fie acoperite parțial de celelalte.
+- Un rezultat explicat: utilizatorul vede ce modul a semnalat, unde (zone încadrate pe imagine) și ce are de verificat în continuare.
+- Rapoarte salvate pe telefon, pe care utilizatorul le poate consulta, edita și șterge.
+- Protecția datelor: imaginile și rapoartele rămân pe telefon, iar triajul sondează doar rețeaua la care este conectat utilizatorul.
+
+AntiCreep nu înlocuiește echipamentele profesionale de detecție și nu are rol juridic. Este un instrument accesibil de verificare preliminară.
+
+## Stadiul actual (State of the Art)
+
+AntiCreep nu pornește de la zero. Înainte de implementare am citit ce s-a făcut pentru găsirea camerelor ascunse: metode folosite de oameni, aplicații și lucrări de cercetare. Subcapitolele de mai jos descriu metodele și cercetarea, aplicațiile existente pe Android, apoi poziționează proiectul față de ele. Sursele sunt numerotate la finalul secțiunii și citate în text între paranteze drepte.
+
+### Metode și cercetare
+
+**Inspecția vizuală și lanterna.** Cea mai simplă metodă este căutarea obiectelor puse la un loc nepotrivit: un detector de fum într-o baie sau mai mulți într-o cameră, un încărcător USB care ascunde un loc pentru card de memorie, un ceas digital [7]. Într-o cameră întunecată, o lanternă mișcată la unghiuri diferite poate scoate în evidență sclipirea unei lentile [7]. Metoda nu cere nimic, dar depinde de atenția omului: în studiul LAPD, cu ochiul liber s-a găsit 46,0% din camere [4].
+
+**Scanarea rețelei.** Aplicații ca Fing listează dispozitivele din rețeaua Wi-Fi la care ești conectat, cu producătorul și modelul, iar un al doilea Wi-Fi apărut în locație poate indica o cameră IP separată [7]. Pentru utilizatori tehnici, autorul articolului SANS propune o scanare cu nmap, pe porturile folosite de serverele web ale camerelor (80, 8000, 8080, 443 și altele), deoarece majoritatea camerelor ieftine rulează un server web [6]. Limitele sunt aceleași în ambele surse: scanarea vede doar camerele din rețeaua scanată. Un dispozitiv aflat în alt VLAN sau protejat de firewall nu apare [6], iar hotelurile folosesc adesea izolarea clienților [7]. Pagina Fing aparține producătorului aplicației, deci este o sursă mai puțin neutră.
+
+**Analiza traficului Wi-Fi.** Wu și Lagesse înregistrează un clip video cu telefonul și, în același timp, traficul wireless din apropiere, apoi compară câți octeți pe secundă trimite fiecare dispozitiv cu mișcarea din clip: o cameră care transmite scena pe care o filmezi trimite mai mult când te miști [8]. Cu o regulă cu prag, autorii raportează o acuratețe de peste 87% și un scor F1 de 0,88, iar cu o rețea neuronală acuratețea ajunge la 97% [8]. Datele principale vin însă de la un singur model de cameră Wi-Fi și un singur telefon [8].
+
+SCamF (ACSAC 2022) analizează traficul Wi-Fi criptat de pe un telefon Android și reconstruiește mărimile cadrelor video din el. Evaluat pe 20 de tipuri de camere wireless, clasifică camerele cu o acuratețe de 0,98 și detectează camerele care înregistrează cu o rată de detecție de 0,97, cu rate de alarme false de 0 pentru dispozitivele care nu sunt camere și de 0,031 pentru camerele care nu înregistrează [3]. Metoda poate localiza camera cu erori de ordinul centimetrilor, dar vede doar camerele care transmit în direct prin Wi-Fi, nu pe cele care stochează local sau transmit mai târziu [3].
+
+**Detectoare RF și optice dedicate.** Detectoarele RF captează semnalele radio ale camerelor și pot găsi camere din altă rețea, dar sunt aparate separate care dau alarme false de la routere, boxe Bluetooth și alte aparate [7]. Autorul SANS spune deschis că nu știe cât de bine funcționează și se așteaptă atât la camere ratate, cât și la alarme false [6]. Detectoarele optice dedicate (lens finder) folosesc LED-uri roșii care se reflectă în lentile și merg și fără rețea, dar cer o cameră întunecată și răbdare, iar lentilele foarte mici pot fi ratate [7]. Autorii SCamF consideră că aceste detectoare comerciale au acuratețe slabă [3].
+
+**Infraroșu, cu camera frontală.** Camerele cu vedere nocturnă emit lumină infraroșie, pe care ochiul nu o vede. Camera frontală a multor telefoane nu are filtru IR, deci într-o încăpere complet întunecată LED-urile apar ca puncte mici albe sau violet [7]. Metoda este gratuită, dar găsește doar camerele cu LED-uri infraroșii.
+
+**Cercetare: LAPD, cu senzorul time-of-flight.** LAPD (Laser-Assisted Photography Detection, ACM SenSys 2021) folosește senzorul time-of-flight al unor telefoane: emite impulsuri laser, iar lentila ascunsă le reflectă mai puternic decât obiectele din jur, prin retroreflexie. Aplicația procesează zonele cu reflectivitate neobișnuit de mare și le arată pe ecran [4], [5]. În studiul autorilor, cu 379 de participanți, detecția a fost de 88,9%, față de 46,0% cu ochiul liber [4]. Limitele spuse de autori: reflexia se vede doar într-o zonă îngustă (±10° față de axa camerei), distanța trebuie să fie potrivită, iar rezoluția mică a senzorului dă alarme false, filtrate prin prelucrare de imagine și învățare automată [4]. Un articol despre lucrare adaugă că scanarea durează aproximativ un minut pe obiect, că senzorii time-of-flight nu sunt încă larg răspândiți și că autorii văd lanterna și camera obișnuită ca îmbunătățiri posibile [5].
+
+### Aplicații Android dedicate detecției camerelor ascunse
+
+Pe platforma Android există deja numeroase aplicații pentru identificarea camerelor ascunse. Ele folosesc în general camera telefonului, blițul, magnetometrul, conexiunile Wi-Fi și Bluetooth. Printre soluțiile relevante se numără:
 
 - **[Glint – Hidden Camera Detector](https://play.google.com/store/apps/details?id=com.pssd.glint)** – combină verificarea reflexiilor lentilelor, detecția surselor infraroșii, scanarea rețelelor Wi-Fi și Bluetooth și analiza câmpului magnetic. Include ghiduri de inspecție și explicarea limitărilor fiecărei metode.
 
@@ -37,6 +81,56 @@ Pe platforma Android există deja numeroase aplicații destinate identificării 
 ### Soluții complementare
 
 - **[Fing – Network Tools](https://play.google.com/store/apps/details?id=com.overlook.android.fing)** – aplicație generală de analiză a rețelelor, care identifică dispozitivele conectate la Wi-Fi, oferă informații despre producător și include scanarea porturilor și descoperirea serviciilor. Poate ajuta la identificarea camerelor conectate la rețeaua locală, dar nu este un detector optic dedicat.
+
+Aplicațiile de mai sus descriu funcționalități declarate de dezvoltatorii lor. Existența lor în Google Play nu demonstrează acuratețea detecției în condiții reale.
+
+### Comparație
+
+| Soluție | Ce detectează | Ce cere | Limitare principală |
+|---|---|---|---|
+| Inspecție vizuală și lanternă [4], [7] | obiecte suspecte, sclipirea lentilei | nimic, doar atenție | cu ochiul liber s-a găsit 46,0% din camere |
+| Scanare de rețea: Fing, nmap [6], [7] | camere IP din aceeași rețea | telefon sau laptop, acces la Wi-Fi | nu vede alt VLAN, camere offline, rețele cu clienți izolați |
+| Analiza traficului Wi-Fi: Wu și Lagesse, SCamF [3], [8] | camere care transmit video în direct | telefon plus monitorizare Wi-Fi | doar camere care transmit în direct; evaluări pe puține modele |
+| Detector RF [3], [7] | camere care emit radio | aparat separat | alarme false de la routere și Bluetooth; acuratețe slabă |
+| Detector optic dedicat [3], [7] | lentile, prin reflexia unor LED-uri | aparat separat, cameră întunecată | lentilele mici pot fi ratate |
+| Infraroșu cu camera frontală [7] | LED-urile IR ale camerelor de noapte | telefon, cameră complet întunecată | doar camerele cu LED-uri IR |
+| LAPD [4], [5] | reflexia lentilei, fără rețea | telefon cu senzor time-of-flight | unghi de ±10°, aproximativ un minut pe obiect |
+| Aplicațiile Android de mai sus | combinații de bliț, IR, magnetometru, Wi-Fi, Bluetooth | telefon | funcționalități declarate de dezvoltatori, acuratețe nedocumentată |
+| **AntiCreep (acest proiect)** | dispozitive de cameră în rețea, reflexia lentilei, câmp magnetic | telefon obișnuit, cu bliț și magnetometru | acuratețe nemăsurată încă; nu vede camere offline |
+
+### De unde pornim și ce continuăm
+
+AntiCreep nu propune o metodă nouă. Preia, din ce s-a făcut înaintea noastră, ideile care se pot aplica pe un telefon obișnuit, fără aparate suplimentare, și le continuă într-un singur sistem. Sursele spun chiar ele că nicio metodă nu acoperă toate cazurile și recomandă combinarea lor [3], [7].
+
+| Ce s-a făcut înaintea noastră | Ce preluăm | Ce continuăm sau adăugăm |
+|---|---|---|
+| Scanarea rețelei: Fing, nmap [6], [7] | Căutarea de porturi de cameră pe adresele subrețelei | Adăugăm servicii mDNS și un singur rezultat împreună cu celelalte metode. Indiciul de rețea poate doar ridica nivelul de risc, iar routerul nu e socotit suspect |
+| Analiza traficului Wi-Fi: Wu și Lagesse, SCamF [3], [8] | Ideea că o cameră care transmite video se trădează prin trafic | Nu este implementată: AntiCreep nu analizează traficul. Rămâne de continuat |
+| Retroreflexia lentilei: LAPD și detectoarele optice [4], [5], [7] | Principiul fizic: lentila reflectă lumina înapoi spre sursă | O facem cu blițul și camera obișnuită, fără senzor time-of-flight, cum sugerează autorii LAPD [5]. Adăugăm diferența dintre cadrele cu blițul stins și aprins, încadrarea punctelor pe imagine și verificarea unghiului |
+| Infraroșu cu camera frontală [7] | Ideea LED-urilor IR văzute ca puncte albe sau violet | Planificat, neimplementat |
+| Detectoare RF [3], [7] | Nimic: cer un aparat separat | Nu le folosim; indiciul de rețea acoperă doar camerele din Wi-Fi |
+| Magnetometrul: nu apare în sursele citite | Nimic din surse | Este alegerea noastră pentru confirmarea de aproape; eficiența lui trebuie măsurată de noi |
+| Aplicațiile Android existente (Glint, HydraScan, SpyGuard etc.) | Combinarea mai multor senzori (bliț, magnetometru, rețea) și ghidul de inspecție | O regulă de combinare descrisă explicit într-un singur nivel de risc, chenare pe imagine, verificarea unghiului, listă de zone bifate și rapoarte salvate local. Nu am comparat aceste funcții cu cele ale aplicațiilor, ci doar le-am citit din descrierile lor |
+
+Proiectul are și limite asumate:
+
+- Acuratețea detecției nu a fost măsurată, deci nu susținem că AntiCreep depășește LAPD, aplicațiile existente sau alte metode.
+- Verificarea unghiului și pragurile optice trebuie ajustate pe lentile reale, iar triajul de rețea trebuie verificat într-o rețea reală.
+- Aplicația nu vede camere offline sau care stau într-o rețea separată.
+- Evaluarea va urma protocolul din documentația principală, cu mai multe încercări pe fiecare scenariu, și nu a fost încă făcută.
+
+### Surse
+
+Numerele de mai sus corespund bibliografiei din documentația proiectului (Partea I):
+
+1. Politica Airbnb privind camerele de securitate din locuințe (în vigoare din 30 aprilie 2024).
+2. Codul penal român: infracțiunea de violare a vieții private.
+3. SCamF, detectarea camerelor wireless prin analiza traficului Wi-Fi criptat (ACSAC 2022).
+4. LAPD, Laser-Assisted Photography Detection (ACM SenSys 2021), lucrarea autorilor.
+5. Articol despre lucrarea LAPD.
+6. Articol SANS despre găsirea camerelor ascunse cu nmap.
+7. Pagina Fing despre găsirea camerelor ascunse (sursă a producătorului aplicației).
+8. Wu și Lagesse, detectarea camerelor prin corelarea traficului wireless cu mișcarea din video.
 
 ## Cum funcționează
 
@@ -184,13 +278,6 @@ Totul este în `app/src/main/java/com/example/detectorulcreeps/`:
 
 Magnetometrul, giroscopul și senzorul de lumină nu cer permisiuni.
 
-### Concluzii asupra stadiului actual
-
-Soluțiile existente oferă deja o mare parte dintre funcționalitățile propuse pentru AntiCreep, iar unele integrează inclusiv inteligență artificială și combinarea mai multor metode de detecție. Prin urmare, diferențierea proiectului nu se poate baza exclusiv pe numărul de senzori sau pe integrarea unui model AI.
-
-AntiCreep urmărește să se diferențieze prin accentul pus pe **fiabilitatea detecției, reducerea alarmelor false și explicabilitatea rezultatelor**. Integrarea analizei temporale a reflexiilor, clasificarea locală a obiectelor suspecte și evaluarea experimentală a performanței pe dispozitive Android diferite pot contribui la obținerea unei soluții mai transparente și mai utile pentru utilizator.
-
-Aplicațiile prezentate descriu funcționalități declarate de dezvoltatorii lor; existența acestora în Google Play nu demonstrează automat acuratețea detecției în condiții reale.
 
 ## Documentația proiectului
 
