@@ -15,7 +15,15 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,11 +31,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,11 +60,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -131,15 +147,62 @@ fun OpticScanScreen(
         angleRunning = false
     }
 
+    // Starea afișată utilizatorului. Doar aspectul: scorurile și pragul sunt aceleași ca înainte.
+    val risk = MaterialTheme.riskColors
+    val threshold = remember { AppSettings(context).threshold }
+    // În modul diferență, cât timp telefonul se mișcă prea repede cadrele sunt ignorate, deci analiza stă pe loc.
+    val paused = (tooFast && differenceMode) || (infrared && state.tooBright)
+    val confirmed = !paused && state.blobCount > 0 && state.filteredScore >= threshold
+    val candidate = !paused && state.blobCount > 0 && !confirmed
+    val band = when {
+        paused -> BandContent(
+            risk.neutral, "…", stringResource(R.string.band_paused_title),
+            stringResource(R.string.band_paused_hint), progress = 0f,
+        )
+        confirmed -> BandContent(
+            risk.high, "⚠", stringResource(R.string.band_confirmed_title),
+            stringResource(R.string.band_confirmed_hint),
+            progress = state.filteredScore, marker = threshold,
+        )
+        candidate -> BandContent(
+            risk.medium, "!", stringResource(R.string.band_candidate_title),
+            stringResource(R.string.band_candidate_hint),
+            progress = state.filteredScore, marker = threshold,
+        )
+        state.frames < MIN_OPTIC_FRAMES -> BandContent(
+            risk.neutral, "…", stringResource(R.string.band_analyzing_title),
+            stringResource(R.string.band_analyzing_hint, state.frames, MIN_OPTIC_FRAMES),
+            progress = state.frames.toFloat() / MIN_OPTIC_FRAMES,
+        )
+        else -> BandContent(
+            risk.low, "✓", stringResource(R.string.band_clear_title),
+            stringResource(R.string.band_clear_hint),
+            progress = state.filteredScore, marker = threshold,
+        )
+    }
+    val boxColor = if (confirmed) risk.high.accent else risk.medium.accent
+    // Chenarul unui punct confirmat pulsează ușor; valoarea se citește doar la desenare, deci nu reface ecranul.
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(650), RepeatMode.Reverse),
+        label = "pulseAlpha",
+    )
+    val imageWarning = when {
+        tooFast -> stringResource(R.string.optic_warn_too_fast)
+        infrared && state.tooBright -> stringResource(R.string.optic_warn_too_bright)
+        else -> null
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Scanare optică", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.optic_title), style = MaterialTheme.typography.titleLarge)
         if (!hasPermission) {
             Text(
-                "Aplicația are nevoie de permisiunea pentru cameră.",
+                stringResource(R.string.optic_need_permission),
                 modifier = Modifier.padding(top = 24.dp),
             )
             Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, modifier = Modifier.padding(top = 16.dp)) {
-                Text("Acordă permisiunea")
+                Text(stringResource(R.string.optic_grant))
             }
         } else {
             Box(
@@ -171,46 +234,44 @@ fun OpticScanScreen(
                             val w = maxOf(blob.width * size.width, minSide)
                             val h = maxOf(blob.height * size.height, minSide)
                             drawRect(
-                                color = Color.Red,
+                                color = boxColor.copy(alpha = if (confirmed) pulse else 1f),
                                 topLeft = Offset((if (infrared) 1f - blob.centerX else blob.centerX) * size.width - w / 2, blob.centerY * size.height - h / 2),
                                 size = Size(w, h),
-                                style = Stroke(width = 3.dp.toPx()),
+                                style = Stroke(width = (if (confirmed) 4 else 3).dp.toPx()),
                             )
                         }
                     }
+                    // Avertismentele stau pe imagine, unde se uită utilizatorul, nu în zona de text de jos.
+                    if (imageWarning != null) {
+                        Text(
+                            "⚠ $imageWarning",
+                            color = risk.medium.onContainer,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(8.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(risk.medium.container.copy(alpha = 0.95f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
-            // Textele și controalele se derulează într-o zonă cu înălțime limitată, ca butoanele de jos să rămână vizibile.
+            // Starea scanării dintr-o privire: culoare, un titlu scurt și ce are de făcut utilizatorul. Atingerea arată scorurile.
+            ScanStatusBand(
+                content = band,
+                details = stringResource(
+                    R.string.band_details, state.filteredScore, state.peakScore, threshold, state.blobCount, state.frames,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // Controalele se derulează într-o zonă cu înălțime limitată, ca butoanele de jos să rămână vizibile.
             Column(
-                modifier = Modifier.heightIn(max = 230.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-            Text(
-                if (state.blobCount > 0) "Punct luminos detectat" else "Niciun punct luminos",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (tooFast) {
-                Text(
-                    "Mișcați telefonul mai lent: cadrele mișcate sunt ignorate.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
-            if (infrared && state.tooBright) {
-                Text(
-                    "Prea multă lumină pentru testul în infraroșu: stingeți lumina complet.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-            }
-            Text("scor optic %.2f (maxim %.2f), puncte: %d".format(state.filteredScore, state.peakScore, state.blobCount))
-            if (!enoughFrames && state.frames < MIN_OPTIC_FRAMES) {
-                Text(
-                    "Scanare prea scurtă: ${state.frames} din $MIN_OPTIC_FRAMES cadre analizate. Fără ea, rezultatul va fi neconcludent.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            LinearProgressIndicator(progress = { state.filteredScore }, modifier = Modifier.padding(top = 8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -223,13 +284,13 @@ fun OpticScanScreen(
                         angleRunning = true
                     },
                     enabled = motionReader.hasGyroscope && state.blobCount > 0 && !angleRunning,
-                ) { Text("Verifică unghiul") }
+                ) { Text(stringResource(R.string.optic_check_angle)) }
                 Text(
                     when {
-                        !motionReader.hasGyroscope -> "Telefonul nu are giroscop."
-                        angleRunning -> "Înclinați lent telefonul cu 20–25°, cu punctul în imagine."
+                        !motionReader.hasGyroscope -> stringResource(R.string.optic_no_gyro)
+                        angleRunning -> stringResource(R.string.optic_angle_running)
                         angleVerdict != null -> angleVerdict!!.label()
-                        else -> "Cu un punct în chenar, verificați dacă dispare la înclinare."
+                        else -> stringResource(R.string.optic_angle_idle)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
@@ -239,7 +300,7 @@ fun OpticScanScreen(
                 LinearProgressIndicator(progress = { angleProgress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
             Text(
-                "Zone verificate: ${checkedZones.size} din ${PRIORITY_ZONES.size}",
+                stringResource(R.string.optic_zones_count, checkedZones.size, PRIORITY_ZONES.size),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
@@ -248,22 +309,18 @@ fun OpticScanScreen(
                     FilterChip(
                         selected = zone in checkedZones,
                         onClick = { checkedZones = if (zone in checkedZones) checkedZones - zone else checkedZones + zone },
-                        label = { Text(zone) },
+                        label = { Text(zoneLabel(zone)) },
                     )
                 }
             }
             Text(
-                when (mode) {
-                    ScanMode.DIFFERENCE ->
-                        "Blițul clipește: se compară cadrele cu blițul stins și aprins. Țineți telefonul la 30–50 cm " +
-                            "și mișcați-l foarte lent."
-                    ScanMode.SINGLE ->
-                        "Țineți telefonul la 30–50 cm și mișcați-l lent spre obiectele suspecte, cu blițul aprins."
-                    ScanMode.INFRARED ->
-                        "Stingeți lumina complet. Camera frontală caută puncte albe sau violet, ca LED-urile infraroșii ale camerelor " +
-                            "de noapte. Merge doar dacă telefonul nu are filtru IR la camera frontală: încercați întâi cu o telecomandă " +
-                            "de televizor îndreptată spre cameră, ar trebui să vedeți o lumină violet-albă."
-                },
+                stringResource(
+                    when (mode) {
+                        ScanMode.DIFFERENCE -> R.string.optic_help_difference
+                        ScanMode.SINGLE -> R.string.optic_help_single
+                        ScanMode.INFRARED -> R.string.optic_help_infrared
+                    }
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
@@ -274,9 +331,11 @@ fun OpticScanScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Button(onClick = { mode = mode.next(hasFrontCamera) }) { Text(mode.label) }
+            Button(onClick = { mode = mode.next(hasFrontCamera) }) { Text(stringResource(mode.labelRes)) }
             if (mode == ScanMode.SINGLE) {
-                Button(onClick = { torchOn = !torchOn }) { Text(if (torchOn) "Bliț: ON" else "Bliț: OFF") }
+                Button(onClick = { torchOn = !torchOn }) {
+                    Text(stringResource(if (torchOn) R.string.optic_flash_on else R.string.optic_flash_off))
+                }
             }
             Button(onClick = {
                 session++
@@ -285,11 +344,68 @@ fun OpticScanScreen(
                 peakBest = 0f
                 enoughFrames = false
                 angleVerdict = null
-            }) { Text("Resetează") }
-            Button(onClick = onBack) { Text("Înapoi") }
+            }) { Text(stringResource(R.string.optic_reset)) }
+            Button(onClick = onBack) { Text(stringResource(R.string.common_back)) }
         }
         Button(onClick = { onResult(maxOf(peakBest, state.peakScore), snapshot, checkedZones, angleVerdict, enoughFrames || state.frames >= MIN_OPTIC_FRAMES) }, modifier = Modifier.padding(top = 8.dp)) {
-            Text("Continuă: confirmare magnetică")
+            Text(stringResource(R.string.optic_continue))
+        }
+    }
+}
+
+/** Ce arată banda de stare: culorile, semnul, titlul, sfatul și bara (cu marcajul pragului, dacă are). */
+private class BandContent(
+    val colors: StatusColors,
+    val glyph: String,
+    val title: String,
+    val hint: String,
+    val progress: Float,
+    val marker: Float? = null,
+)
+
+@Composable
+private fun ScanStatusBand(content: BandContent, details: String, modifier: Modifier = Modifier) {
+    var showDetails by remember { mutableStateOf(false) }
+    val progress by animateFloatAsState(content.progress.coerceIn(0f, 1f), label = "statusProgress")
+    val colors = content.colors
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.container)
+            .clickable { showDetails = !showDetails }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(colors.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(content.glyph, color = colors.onAccent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            }
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(content.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onContainer)
+                Text(content.hint, style = MaterialTheme.typography.bodySmall, color = colors.onContainer)
+            }
+            Text(if (showDetails) "▴" else "▾", style = MaterialTheme.typography.titleMedium, color = colors.onContainer)
+        }
+        Box(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(colors.onContainer.copy(alpha = 0.15f)),
+        ) {
+            Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(progress).background(colors.accent))
+            content.marker?.let { marker ->
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val x = size.width * marker.coerceIn(0f, 1f)
+                    drawLine(colors.onContainer, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                }
+            }
+        }
+        if (showDetails) {
+            Text(details, style = MaterialTheme.typography.labelMedium, color = colors.onContainer, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

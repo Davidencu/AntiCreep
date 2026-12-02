@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 private sealed interface WifiScanUi {
@@ -62,10 +63,9 @@ fun WifiScanScreen(onBack: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Rețele Wi-Fi de cameră", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.start_wifi), style = MaterialTheme.typography.titleLarge)
         Text(
-            "Multe camere ieftine își fac propriul punct de acces, cu un nume ca „IPC-…” sau „YI-…”. " +
-                "Cu cât semnalul e mai puternic, cu atât sursa e mai aproape: mergeți încet prin cameră și repetați scanarea.",
+            stringResource(R.string.wifi_intro),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 8.dp),
         )
@@ -73,20 +73,20 @@ fun WifiScanScreen(onBack: () -> Unit) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp)) {
             when (val current = ui) {
                 WifiScanUi.Idle -> Text(
-                    if (denied) "Fără permisiune, aplicația nu poate vedea rețelele Wi-Fi din jur." else "Se cere permisiunea...",
+                    stringResource(if (denied) R.string.wifi_no_permission else R.string.wifi_requesting),
                     modifier = Modifier.align(Alignment.Center),
                 )
                 WifiScanUi.Scanning -> Column(modifier = Modifier.align(Alignment.Center)) {
-                    Text("Se scanează rețelele Wi-Fi...")
+                    Text(stringResource(R.string.wifi_scanning))
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 }
                 is WifiScanUi.Done -> when (val outcome = current.outcome) {
                     WifiScanOutcome.NoPermission -> Text(
-                        "Fără permisiune, aplicația nu poate vedea rețelele Wi-Fi din jur.",
+                        stringResource(R.string.wifi_no_permission),
                         modifier = Modifier.align(Alignment.Center),
                     )
                     WifiScanOutcome.WifiOff -> Text(
-                        "Wi-Fi-ul este oprit. Porniți-l și repetați scanarea.",
+                        stringResource(R.string.wifi_off),
                         modifier = Modifier.align(Alignment.Center),
                     )
                     is WifiScanOutcome.Found -> NetworkList(outcome)
@@ -95,8 +95,8 @@ fun WifiScanScreen(onBack: () -> Unit) {
         }
 
         Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onBack) { Text("Înapoi") }
-            Button(onClick = { run++ }, enabled = ui != WifiScanUi.Scanning) { Text("Repetă scanarea") }
+            Button(onClick = onBack) { Text(stringResource(R.string.common_back)) }
+            Button(onClick = { run++ }, enabled = ui != WifiScanUi.Scanning) { Text(stringResource(R.string.wifi_rescan)) }
         }
     }
 }
@@ -107,15 +107,15 @@ private fun NetworkList(found: WifiScanOutcome.Found) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
             when {
-                found.networks.isEmpty() -> "Nu s-a găsit nicio rețea Wi-Fi. Pe unele telefoane trebuie pornită locația."
-                cameras > 0 -> "$cameras rețea(ua) cu nume de cameră. Nu e o dovadă: poate fi a unui vecin."
-                else -> "Nicio rețea cu nume de cameră. Asta nu înseamnă că nu există camere: multe se conectează la Wi-Fi-ul locației."
+                found.networks.isEmpty() -> stringResource(R.string.wifi_none_found)
+                cameras > 0 -> stringResource(R.string.wifi_cameras_found, cameras)
+                else -> stringResource(R.string.wifi_no_cameras)
             },
             style = MaterialTheme.typography.titleSmall,
         )
         if (!found.fresh) {
             Text(
-                "Sistemul limitează scanările (cel mult 4 la 2 minute), deci acestea sunt ultimele rezultate, nu unele proaspete.",
+                stringResource(R.string.wifi_stale),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp),
@@ -137,14 +137,22 @@ private fun NetworkRow(network: WifiNetworkInfo) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 when (network.kind) {
-                    SsidKind.CAMERA -> "${network.ssid}  ·  NUME DE CAMERĂ"
+                    SsidKind.CAMERA -> stringResource(R.string.wifi_row_camera, network.ssid)
                     SsidKind.WIFI_DIRECT -> "${network.ssid}  ·  Wi-Fi Direct"
                     SsidKind.NORMAL -> network.ssid
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
+            val signalText = stringResource(
+                when (signalLevel(network.rssi)) {
+                    SignalLevel.VERY_STRONG -> R.string.wifi_signal_very_strong
+                    SignalLevel.STRONG -> R.string.wifi_signal_strong
+                    SignalLevel.MEDIUM -> R.string.wifi_signal_medium
+                    SignalLevel.WEAK -> R.string.wifi_signal_weak
+                }
+            )
             Text(
-                "Semnal ${signalLabel(network.rssi)}, ${network.rssi} dBm",
+                stringResource(R.string.wifi_signal, signalText, network.rssi),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -165,7 +173,7 @@ private fun NetworkRow(network: WifiNetworkInfo) {
             }
             if (network.kind == SsidKind.WIFI_DIRECT) {
                 Text(
-                    "Îl au și imprimantele, televizoarele și telefoanele; nu este un semn sigur de cameră.",
+                    stringResource(R.string.wifi_direct_note),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 4.dp),
                 )

@@ -34,14 +34,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
+import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
-private fun formatDate(millis: Long): String =
-    SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.forLanguageTag("ro")).format(Date(millis))
+/** Data și ora în formatul limbii aplicației (nu al telefonului, dacă utilizatorul a ales altă limbă). */
+@Composable
+private fun formatDate(millis: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(millis))
+}
 
 /** Read: lista rapoartelor salvate. */
 @Composable
@@ -50,13 +56,13 @@ fun HistoryScreen(database: ReportDatabase, onOpen: (Long) -> Unit, onBack: () -
     LaunchedEffect(Unit) { reports = database.getAll() }
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Istoric rapoarte", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.start_history), style = MaterialTheme.typography.titleLarge)
         val list = reports
         Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp)) {
             when {
-                list == null -> Text("Se încarcă...", modifier = Modifier.align(Alignment.Center))
+                list == null -> Text(stringResource(R.string.common_loading), modifier = Modifier.align(Alignment.Center))
                 list.isEmpty() -> Text(
-                    "Nu există rapoarte salvate. Salvați un raport din ecranul Rezultat.",
+                    stringResource(R.string.hist_empty),
                     modifier = Modifier.align(Alignment.Center),
                 )
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -64,7 +70,7 @@ fun HistoryScreen(database: ReportDatabase, onOpen: (Long) -> Unit, onBack: () -
                 }
             }
         }
-        Button(onClick = onBack) { Text("Înapoi") }
+        Button(onClick = onBack) { Text(stringResource(R.string.common_back)) }
     }
 }
 
@@ -77,7 +83,7 @@ private fun ReportRow(report: Report, onClick: () -> Unit) {
                 Text(report.name, style = MaterialTheme.typography.titleMedium)
                 val tags = listOfNotNull(
                     if (report.demo) "DEMO" else null,
-                    if (report.result.incomplete) "incomplet" else null,
+                    if (report.result.incomplete) stringResource(R.string.tag_incomplete) else null,
                 )
                 Text(
                     "%s · %s%s".format(
@@ -117,74 +123,77 @@ fun ReportDetailScreen(database: ReportDatabase, reportId: Long, onBack: () -> U
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Detalii raport", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.detail_title), style = MaterialTheme.typography.titleLarge)
         val current = report
         when {
-            !loaded -> Text("Se încarcă...", modifier = Modifier.padding(top = 24.dp))
-            current == null -> Text("Raportul nu mai există.", modifier = Modifier.padding(top = 24.dp))
+            !loaded -> Text(stringResource(R.string.common_loading), modifier = Modifier.padding(top = 24.dp))
+            current == null -> Text(stringResource(R.string.detail_missing), modifier = Modifier.padding(top = 24.dp))
             else -> {
                 Text(formatDate(current.createdAt), style = MaterialTheme.typography.bodyMedium)
                 if (current.demo) {
                     Text(
-                        "Raport creat din modul demonstrație: rezultat simulat.",
+                        stringResource(R.string.detail_demo),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
                 RiskPanel(current.result.level, current.result.inconclusive)
-                current.result.coverageNote()?.let {
-                    Text("$it Rezultatul nu este complet.", style = MaterialTheme.typography.bodySmall)
+                coverageNote(current.result)?.let {
+                    Text(stringResource(R.string.detail_incomplete, it), style = MaterialTheme.typography.bodySmall)
                 }
-                ScoreRow("Scor magnetic", current.result.magneticScore)
-                ScoreRow("Scor optic", current.result.opticScore)
-                ScoreRow("Scor combinat", current.result.combinedScore)
+                ScoreRow(stringResource(R.string.score_magnetic), current.result.magneticScore)
+                ScoreRow(stringResource(R.string.score_optic), current.result.opticScore)
+                ScoreRow(stringResource(R.string.score_combined), current.result.combinedScore)
                 val snapshot = remember(current.id) { current.snapshot?.toBitmap() }
                 SuspectZones(current.result, snapshot)
 
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; message = null },
-                    label = { Text("Nume") },
+                    label = { Text(stringResource(R.string.field_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                 )
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it; message = null },
-                    label = { Text("Notă") },
+                    label = { Text(stringResource(R.string.field_note)) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 message?.let { Text(it, modifier = Modifier.padding(top = 4.dp)) }
 
+                val context = LocalContext.current
+                val savedText = stringResource(R.string.detail_saved)
+                val notSavedText = stringResource(R.string.detail_not_saved)
                 Row(modifier = Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = {
                         val error = validateReport(name, note)
                         if (error != null) {
-                            message = error
+                            message = context.reportErrorText(error)
                         } else scope.launch {
                             message = if (database.update(current.id, name, note)) {
                                 report = current.copy(name = name.trim(), note = note.trim())
-                                "Modificările au fost salvate."
+                                savedText
                             } else {
-                                "Modificările nu au putut fi salvate."
+                                notSavedText
                             }
                         }
-                    }) { Text("Salvează modificările") }
+                    }) { Text(stringResource(R.string.detail_save)) }
                     Button(
                         onClick = { confirmDelete = true },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    ) { Text("Șterge") }
+                    ) { Text(stringResource(R.string.common_delete)) }
                 }
             }
         }
-        Button(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) { Text("Înapoi la istoric") }
+        Button(onClick = onBack, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(R.string.detail_back)) }
     }
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Ștergeți raportul?") },
-            text = { Text("Raportul „$name” va fi șters definitiv.") },
+            title = { Text(stringResource(R.string.detail_delete_title)) },
+            text = { Text(stringResource(R.string.detail_delete_text, name)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -192,9 +201,9 @@ fun ReportDetailScreen(database: ReportDatabase, reportId: Long, onBack: () -> U
                         database.delete(reportId)
                         onBack()
                     }
-                }) { Text("Șterge") }
+                }) { Text(stringResource(R.string.common_delete)) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Anulează") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }

@@ -1,12 +1,15 @@
 package com.example.detectorulcreeps
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.Paint
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -35,6 +38,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
@@ -42,14 +46,47 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    /** Textele aplicației folosesc limba aleasă în Setări, nu neapărat cea a telefonului. */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase.withAppLocale(AppSettings(newBase).language))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
+            // Alegerea utilizatorului (automat, luminos sau întunecat) se schimbă imediat, fără repornire.
+            val appSettings = remember { AppSettings(this@MainActivity) }
+            var themeMode by remember { mutableStateOf(appSettings.themeMode) }
+            val darkTheme = themeMode.isDark()
+            // Iconițele barelor de sistem urmează tema aleasă, nu doar setarea telefonului.
+            DisposableEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(
+                        AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF),
+                        AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B),
+                    ) { darkTheme },
+                )
+                onDispose {}
+            }
+            AntiCreepTheme(darkTheme = darkTheme) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     // De la Android 15 aplicația se desenează sub barele sistemului; padding-ul ține butoanele deasupra lor.
                     Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
-                        DetectorApp()
+                        DetectorApp(
+                            themeMode = themeMode,
+                            onThemeModeChange = {
+                                themeMode = it
+                                appSettings.themeMode = it
+                            },
+                            language = appSettings.language,
+                            onLanguageChange = {
+                                appSettings.language = it
+                                // Activitatea se reface, iar attachBaseContext aplică noua limbă. Ecranul curent (Setări) se păstrează.
+                                recreate()
+                            },
+                        )
                     }
                 }
             }
@@ -60,7 +97,12 @@ class MainActivity : ComponentActivity() {
 private enum class Screen { Start, Preparation, NetworkTriage, OpticScan, MagneticScan, Result, History, ReportDetail, Settings, Guide, WifiScan }
 
 @Composable
-private fun DetectorApp() {
+private fun DetectorApp(
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+) {
     var screen by rememberSaveable { mutableStateOf(Screen.Start) }
     var opticPeak by rememberSaveable { mutableFloatStateOf(0f) }
     var networkResult by remember { mutableStateOf<NetworkTriageResult?>(null) }
@@ -75,6 +117,8 @@ private fun DetectorApp() {
     val settings = remember { AppSettings(context) }
     val database = remember { ReportDatabase(context) }
     DisposableEffect(database) { onDispose { database.close() } }
+    val portsWord = stringResource(R.string.device_word_ports)
+    val webWord = stringResource(R.string.device_word_web)
     // Avertizarea de la pornire; rememberSaveable o ține închisă după o rotire a ecranului.
     var showDisclaimer by rememberSaveable { mutableStateOf(true) }
     if (showDisclaimer) DisclaimerDialog(onAccept = { showDisclaimer = false })
@@ -122,6 +166,8 @@ private fun DetectorApp() {
             onNext = { magneticPeak, magneticScanned ->
                 result = FusionModule(threshold = settings.threshold).fuse(magneticPeak, opticPeak, networkResult)
                     .copy(
+                        // Textul dispozitivelor se salvează în limba folosită acum, cu cuvintele ei pentru „porturi” și „web”.
+                        networkDevices = networkResult?.suspectsSummary(portsWord, webWord).orEmpty(),
                         checkedZones = zonesToText(checkedZones), angleCheck = angleVerdict,
                         opticScanned = opticScanned, magneticScanned = magneticScanned,
                     )
@@ -164,6 +210,10 @@ private fun DetectorApp() {
         Screen.WifiScan -> WifiScanScreen(onBack = { screen = Screen.Start })
         Screen.Settings -> SettingsScreen(
             database = database,
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange,
+            language = language,
+            onLanguageChange = onLanguageChange,
             onBack = { screen = Screen.Start },
         )
         Screen.ReportDetail -> ReportDetailScreen(
@@ -189,20 +239,20 @@ private fun StartScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "Detectorul de Creeps",
+            stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onDemo() }) },
         )
         Text(
-            "Verificare preliminară, nu o garanție",
+            stringResource(R.string.start_tagline),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp),
         )
-        Button(onClick = onStart) { Text("Începe scanarea") }
-        Button(onClick = onWifiScan, modifier = Modifier.padding(top = 12.dp)) { Text("Rețele Wi-Fi de cameră") }
-        Button(onClick = onHistory, modifier = Modifier.padding(top = 12.dp)) { Text("Istoric rapoarte") }
-        Button(onClick = onSettings, modifier = Modifier.padding(top = 12.dp)) { Text("Setări") }
-        Button(onClick = onGuide, modifier = Modifier.padding(top = 12.dp)) { Text("Ghid și Despre") }
+        Button(onClick = onStart) { Text(stringResource(R.string.start_begin)) }
+        Button(onClick = onWifiScan, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_wifi)) }
+        Button(onClick = onHistory, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_history)) }
+        Button(onClick = onSettings, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_settings)) }
+        Button(onClick = onGuide, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_guide)) }
     }
 }
 
@@ -223,36 +273,36 @@ private fun MagneticScanScreen(onNext: (peak: Float, scanned: Boolean) -> Unit, 
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Scanare magnetică", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.mag_title), style = MaterialTheme.typography.titleLarge)
         val current = state
         when {
             !reader.isAvailable -> Text(
-                "Acest telefon nu are magnetometru.",
+                stringResource(R.string.mag_no_sensor),
                 modifier = Modifier.padding(top = 24.dp),
             )
             current == null -> Text(
-                "Se așteaptă datele senzorului...",
+                stringResource(R.string.mag_waiting),
                 modifier = Modifier.padding(top = 24.dp),
             )
             current is MagneticState.Calibrating -> {
                 Text(
-                    "Calibrare: ține telefonul nemișcat, departe de aparate",
+                    stringResource(R.string.mag_calibrating),
                     modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
                 )
                 LinearProgressIndicator(progress = { current.progress })
             }
             current is MagneticState.Scanning -> {
                 Text(
-                    if (current.anomaly) "ANOMALIE" else "Fără anomalie",
+                    stringResource(if (current.anomaly) R.string.mag_anomaly else R.string.mag_no_anomaly),
                     style = MaterialTheme.typography.headlineMedium,
                     color = if (current.anomaly) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 24.dp),
                 )
-                Text("%.1f µT (fundal %.1f µT)".format(current.filtered, current.baseline))
-                Text("abatere %.1f µT, prag %.1f µT".format(current.deviation, current.threshold))
+                Text(stringResource(R.string.mag_field, current.filtered, current.baseline))
+                Text(stringResource(R.string.mag_deviation, current.deviation, current.threshold))
                 Text(
-                    "scor magnetic %.2f (maxim %.2f)".format(current.score, current.peakScore),
+                    stringResource(R.string.mag_score, current.score, current.peakScore),
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 LinearProgressIndicator(
@@ -260,15 +310,15 @@ private fun MagneticScanScreen(onNext: (peak: Float, scanned: Boolean) -> Unit, 
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
-                    "Apropie lent telefonul de zonele marcate la scanarea optică și de obiectele suspecte.",
+                    stringResource(R.string.mag_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
         }
         Row(modifier = Modifier.padding(top = 32.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { session++ }) { Text("Recalibrează") }
-            Button(onClick = onBack) { Text("Înapoi") }
+            Button(onClick = { session++ }) { Text(stringResource(R.string.mag_recalibrate)) }
+            Button(onClick = onBack) { Text(stringResource(R.string.common_back)) }
         }
         Button(
             onClick = {
@@ -276,7 +326,7 @@ private fun MagneticScanScreen(onNext: (peak: Float, scanned: Boolean) -> Unit, 
                 onNext(scanning?.peakScore ?: 0f, scanning != null)
             },
             modifier = Modifier.padding(top = 12.dp),
-        ) { Text("Vezi rezultatul") }
+        ) { Text(stringResource(R.string.mag_see_result)) }
     }
 }
 

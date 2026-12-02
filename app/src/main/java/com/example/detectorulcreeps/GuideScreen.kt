@@ -1,5 +1,6 @@
 package com.example.detectorulcreeps
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,75 +15,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
-/** O secțiune din ghid: titlu și paragrafe. */
-data class GuideSection(val title: String, val paragraphs: List<String>)
+/** O secțiune din ghid: un identificator stabil, titlul și paragrafele, ca resurse de text. */
+data class GuideSection(val id: String, @StringRes val titleRes: Int, val paragraphRes: List<Int>)
 
 val guideSections = listOf(
     GuideSection(
-        "Cum se folosește",
+        "use", R.string.guide_use_title,
         listOf(
-            "1. Pe ecranul Pregătire citiți sfaturile și verificați lumina din încăpere.",
-            "2. Triajul de rețea caută în Wi-Fi-ul cazării dispozitive care se comportă ca o cameră.",
-            "3. Scanarea optică: stingeți lumina, țineți telefonul la 30–50 cm și treceți lent pe lângă obiectele suspecte.",
-            "4. Confirmarea magnetică: după calibrare, apropiați telefonul de zonele găsite la pasul optic.",
-            "5. Rezultatul arată nivelul de risc și motivele; raportul se poate salva în Istoric.",
-            "Separat de scanare, din ecranul Start, „Rețele Wi-Fi de cameră” arată rețelele din jur cu puterea semnalului; unele camere își fac propriul Wi-Fi, cu un nume ca „IPC-…”.",
+            R.string.guide_use_1, R.string.guide_use_2, R.string.guide_use_3,
+            R.string.guide_use_4, R.string.guide_use_5, R.string.guide_use_6,
         ),
     ),
+    GuideSection("triage", R.string.guide_triage_title, listOf(R.string.guide_triage_1, R.string.guide_triage_2)),
+    GuideSection("optic", R.string.guide_optic_title, listOf(R.string.guide_optic_1, R.string.guide_optic_2)),
+    GuideSection("magnetic", R.string.guide_magnetic_title, listOf(R.string.guide_magnetic_1)),
     GuideSection(
-        "Triajul de rețea",
-        listOf(
-            "Aplicația verifică adresele din rețeaua locală și porturile folosite de camere: 554 și 8554 (RTSP, " +
-                "fluxul video al camerelor IP) și 80, 8080, 8081 (interfețe web). Caută și servicii anunțate prin mDNS. " +
-                "Routerul nu este considerat suspect.",
-            "Un dispozitiv suspect în rețea poate doar să ridice nivelul de risc, niciodată să îl coboare.",
-        ),
+        "limits", R.string.guide_limits_title,
+        listOf(R.string.guide_limits_1, R.string.guide_limits_2, R.string.guide_limits_3, R.string.guide_limits_4),
     ),
-    GuideSection(
-        "Scanarea optică",
-        listOf(
-            "Lentila unei camere reflectă lumina blițului înapoi spre telefon, ca ochii unei pisici (retroreflexie). " +
-                "Blițul clipește, iar aplicația compară un cadru cu blițul stins cu unul cu blițul aprins: becurile și " +
-                "ferestrele sunt luminoase în ambele și dispar, lentila apare doar cu blițul.",
-            "Se păstrează doar punctele mici și rotunde. Dacă telefonul se mișcă prea repede, cadrele nu se mai " +
-                "suprapun, așa că aplicația vă cere să încetiniți și ignoră cadrele mișcate.",
-        ),
-    ),
-    GuideSection(
-        "Confirmarea magnetică",
-        listOf(
-            "Magnetometrul măsoară câmpul magnetic. O cameră activă are componente electronice și o sursă de " +
-                "alimentare care modifică puțin câmpul de lângă ea. Calibrarea măsoară întâi fundalul încăperii, " +
-                "apoi aplicația semnalează creșterile peste un prag.",
-        ),
-    ),
-    GuideSection(
-        "Limitări",
-        listOf(
-            "Aplicația face o verificare preliminară, nu oferă o garanție. Un rezultat „risc scăzut” nu înseamnă că nu există o cameră.",
-            "Camerele care înregistrează pe card, fără Wi-Fi, nu apar în triajul de rețea. Unele rețele de hotel " +
-                "izolează clienții, iar atunci triajul nu vede alte dispozitive.",
-            "Scanarea optică poate da alarme false pe suprafețe lucioase, șuruburi sau LED-uri și poate rata o " +
-                "lentilă acoperită sau orientată în altă parte.",
-            "Magnetometrul reacționează la orice aparat electric sau obiect metalic: încărcătoare, boxe, prize, mobilier.",
-        ),
-    ),
-    GuideSection(
-        "Dacă găsiți ceva suspect",
-        listOf(
-            "Nu atingeți și nu demontați dispozitivul. Fotografiați-l, salvați raportul în aplicație și anunțați " +
-                "gazda sau platforma de cazare. Dacă vă simțiți în pericol, sunați la 112.",
-        ),
-    ),
-    GuideSection(
-        "Despre",
-        listOf(
-            "Detectorul de Creeps (AntiCreep) este un proiect studențesc realizat de Popa Tijana și Păun David.",
-            "Toate datele rămân pe telefon: rapoartele se salvează local, iar triajul de rețea sondează doar rețeaua locală.",
-        ),
-    ),
+    GuideSection("found", R.string.guide_found_title, listOf(R.string.guide_found_1)),
+    GuideSection("about", R.string.guide_about_title, listOf(R.string.guide_about_1, R.string.guide_about_2)),
 )
 
 @Composable
@@ -91,11 +46,11 @@ fun GuideScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Ghid și Despre", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.start_guide), style = MaterialTheme.typography.titleLarge)
         guideSections.forEach { section ->
             Card(
                 colors = CardDefaults.cardColors(
-                    containerColor = if (section.title == "Limitări") {
+                    containerColor = if (section.id == "limits") {
                         MaterialTheme.colorScheme.errorContainer
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant
@@ -104,11 +59,11 @@ fun GuideScreen(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(section.title, style = MaterialTheme.typography.titleMedium)
-                    section.paragraphs.forEach { Text(it, modifier = Modifier.padding(top = 6.dp)) }
+                    Text(stringResource(section.titleRes), style = MaterialTheme.typography.titleMedium)
+                    section.paragraphRes.forEach { Text(stringResource(it), modifier = Modifier.padding(top = 6.dp)) }
                 }
             }
         }
-        Button(onClick = onBack, modifier = Modifier.padding(top = 24.dp)) { Text("Înapoi") }
+        Button(onClick = onBack, modifier = Modifier.padding(top = 24.dp)) { Text(stringResource(R.string.common_back)) }
     }
 }

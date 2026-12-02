@@ -1,5 +1,6 @@
 package com.example.detectorulcreeps
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,10 +40,10 @@ class MotionAndGuideTest {
 
     @Test
     fun `ghidul are limitarile si sectiunea despre`() {
-        val titles = guideSections.map { it.title }
-        assertTrue("Limitări" in titles)
-        assertTrue("Despre" in titles)
-        assertTrue(guideSections.all { it.paragraphs.isNotEmpty() })
-        assertFalse(guideSections.flatMap { it.paragraphs }.any { it.isBlank() })
+        val ids = guideSections.map { it.id }
+        assertTrue("limits" in ids)
+        assertTrue("about" in ids)
+        assertTrue(guideSections.all { it.paragraphRes.isNotEmpty() })
+        assertEquals(ids.size, ids.toSet().size)
     }
 }

@@ -1,10 +1,12 @@
 package com.example.detectorulcreeps
 
+import androidx.annotation.StringRes
+
 /** Modurile scanării optice: diferența dintre cadre (implicit), un singur cadru sau infraroșu cu camera frontală. */
-enum class ScanMode(val label: String) {
-    DIFFERENCE("Mod: diferență"),
-    SINGLE("Mod: un cadru"),
-    INFRARED("Mod: infraroșu");
+enum class ScanMode(@StringRes val labelRes: Int) {
+    DIFFERENCE(R.string.mode_difference),
+    SINGLE(R.string.mode_single),
+    INFRARED(R.string.mode_infrared);
 
     /** Următorul mod; infraroșul se omite dacă telefonul nu are cameră frontală. */
     fun next(hasFrontCamera: Boolean): ScanMode = when (this) {

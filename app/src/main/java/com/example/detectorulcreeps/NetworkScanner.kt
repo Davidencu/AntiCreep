@@ -262,17 +262,17 @@ class NetworkScanner(private val context: Context) {
 
     fun scan(): Flow<TriageState> = channelFlow {
         if (!hasLocalNetworkPermission(context)) {
-            send(incomplete("permisiunea pentru rețeaua locală nu a fost acordată"))
+            send(incomplete(context.getString(R.string.triage_reason_no_permission)))
             return@channelFlow
         }
         val local = findWifiNetwork(context)
         if (local == null) {
-            send(incomplete("telefonul nu este conectat la o rețea Wi-Fi"))
+            send(incomplete(context.getString(R.string.triage_reason_no_wifi)))
             return@channelFlow
         }
         val hosts = subnetHosts(local.ownAddress.address, local.prefixLength)
         if (hosts.isEmpty()) {
-            send(incomplete("rețeaua Wi-Fi este prea mică pentru a fi scanată"))
+            send(incomplete(context.getString(R.string.triage_reason_small_network)))
             return@channelFlow
         }
 
@@ -282,23 +282,21 @@ class NetworkScanner(private val context: Context) {
         val multicast = async {
             runCatching { discoverMulticast(local) }.getOrDefault(emptyList())
         }
-        send(TriageState.Running(0f, emptyList(), "Se sondează rețeaua"))
+        val probingPhase = context.getString(R.string.triage_phase_probing)
+        send(TriageState.Running(0f, emptyList(), probingPhase))
 
         var probed = emptyList<NetworkDevice>()
         sweep(hosts, SocketHostProber(local.network.socketFactory), local.gateway, SWEEP_PARALLELISM).collect { step ->
             probed = step.devices
-            send(TriageState.Running(step.done.toFloat() / step.total * SWEEP_SHARE, step.devices, "Se sondează rețeaua"))
+            send(TriageState.Running(step.done.toFloat() / step.total * SWEEP_SHARE, step.devices, probingPhase))
         }
 
-        send(TriageState.Running(SWEEP_SHARE, probed, "Se caută servicii mDNS, UPnP și ONVIF"))
+        send(TriageState.Running(SWEEP_SHARE, probed, context.getString(R.string.triage_phase_discovery)))
         val devices = mergeDevices(probed, mdns.await() + multicast.await(), local.gateway, self)
         send(
             TriageState.Finished(
                 if (devices.isEmpty()) {
-                    NetworkTriageResult(
-                        devices,
-                        "niciun dispozitiv nu a răspuns (rețeaua poate izola clienții sau poate bloca sondarea)",
-                    )
+                    NetworkTriageResult(devices, context.getString(R.string.triage_reason_no_response))
                 } else {
                     NetworkTriageResult(devices)
                 }

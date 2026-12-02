@@ -112,7 +112,7 @@ class CameraSignalsTest {
         val r = FusionModule().fuse(0.1f, 0.1f)
         assertFalse(r.incomplete)
         assertFalse(r.inconclusive)
-        assertNull(r.coverageNote())
+        assertTrue(r.missingScans.isEmpty())
     }
 
     @Test
@@ -121,14 +121,14 @@ class CameraSignalsTest {
         assertTrue(r.incomplete)
         assertTrue(r.inconclusive)
         assertFalse(r.noPhysicalScan)
-        assertEquals("Nu s-a făcut scanarea optică.", r.coverageNote())
+        assertEquals(listOf(ScanKind.OPTIC), r.missingScans)
     }
 
     @Test
     fun `fara nicio scanare fizica raportul nu se poate salva`() {
         val r = FusionModule().fuse(0f, 0f).copy(opticScanned = false, magneticScanned = false)
         assertTrue(r.noPhysicalScan)
-        assertEquals("Nu s-a făcut scanarea optică și scanarea magnetică.", r.coverageNote())
+        assertEquals(listOf(ScanKind.OPTIC, ScanKind.MAGNETIC), r.missingScans)
     }
 
     @Test

@@ -57,11 +57,12 @@ data class NetworkDevice(
     val possible: Boolean
         get() = !isGateway && !suspect && openPorts.any { it in HTTP_PORTS }
 
-    fun describe(): String = buildList {
+    /** Textul salvat în raport. Cuvintele „porturi” și „web” sunt date de apelant, în limba aplicației. */
+    fun describe(portsWord: String = "porturi", webWord: String = "web"): String = buildList {
         add(address)
-        if (openPorts.isNotEmpty()) add("porturi ${openPorts.joinToString(", ")}")
+        if (openPorts.isNotEmpty()) add("$portsWord ${openPorts.joinToString(", ")}")
         if (services.isNotEmpty()) add(services.joinToString(", ") { "${it.name} (${it.type})" })
-        webInfo?.let { add("web: $it") }
+        webInfo?.let { add("$webWord: $it") }
     }.joinToString(" · ")
 }
 
@@ -80,7 +81,8 @@ data class NetworkTriageResult(
     val hint: Boolean get() = suspects.isNotEmpty()
 
     /** Dispozitivele suspecte, câte unul pe linie, pentru raport. */
-    fun suspectsSummary(): String = suspects.joinToString("\n") { it.describe() }
+    fun suspectsSummary(portsWord: String = "porturi", webWord: String = "web"): String =
+        suspects.joinToString("\n") { it.describe(portsWord, webWord) }
 }
 
 sealed interface TriageState {

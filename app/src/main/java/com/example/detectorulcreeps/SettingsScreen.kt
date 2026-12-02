@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -26,12 +29,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
-fun SettingsScreen(database: ReportDatabase, onBack: () -> Unit) {
+fun SettingsScreen(
+    database: ReportDatabase,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val settings = remember { AppSettings(context) }
     var vibration by remember { mutableStateOf(settings.vibrationEnabled) }
@@ -44,7 +56,32 @@ fun SettingsScreen(database: ReportDatabase, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Setări", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.start_settings), style = MaterialTheme.typography.titleLarge)
+
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp).selectableGroup()) {
+            Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleMedium)
+            ThemeMode.entries.forEach { mode ->
+                OptionRow(
+                    selected = mode == themeMode,
+                    onSelect = { onThemeModeChange(mode) },
+                    title = stringResource(mode.labelRes),
+                    description = stringResource(mode.descriptionRes),
+                )
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp).selectableGroup()) {
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
+            AppLanguage.entries.forEach { option ->
+                OptionRow(
+                    selected = option == language,
+                    onSelect = { if (option != language) onLanguageChange(option) },
+                    // Numele limbilor rămân în limba lor; doar „Automat” se traduce.
+                    title = option.nativeName ?: stringResource(R.string.language_system),
+                    description = if (option == AppLanguage.SYSTEM) stringResource(R.string.language_system_desc) else null,
+                )
+            }
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
@@ -52,8 +89,8 @@ fun SettingsScreen(database: ReportDatabase, onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Vibrație la risc ridicat", style = MaterialTheme.typography.titleMedium)
-                Text("Telefonul vibrează când rezultatul este „risc ridicat”.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_vibration_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_vibration_desc), style = MaterialTheme.typography.bodyMedium)
             }
             Switch(
                 checked = vibration,
@@ -66,12 +103,11 @@ fun SettingsScreen(database: ReportDatabase, onBack: () -> Unit) {
 
         Column(modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) {
             Text(
-                "Prag de semnalare: ${String.format(Locale.US, "%.2f", threshold)}",
+                stringResource(R.string.settings_threshold_title, String.format(Locale.US, "%.2f", threshold)),
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                "Un modul semnalează când scorul lui ajunge la acest prag. Un prag mai mic găsește mai mult, " +
-                    "dar dă mai multe alarme false.",
+                stringResource(R.string.settings_threshold_desc),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Slider(
@@ -83,25 +119,25 @@ fun SettingsScreen(database: ReportDatabase, onBack: () -> Unit) {
             TextButton(onClick = {
                 threshold = DEFAULT_THRESHOLD
                 settings.threshold = DEFAULT_THRESHOLD
-            }) { Text("Readu la valoarea implicită (0.50)") }
+            }) { Text(stringResource(R.string.settings_threshold_reset)) }
         }
 
         Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            Text("Istoric", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_history_title), style = MaterialTheme.typography.titleMedium)
             Button(onClick = { confirmClear = true }, modifier = Modifier.padding(top = 8.dp)) {
-                Text("Șterge tot istoricul")
+                Text(stringResource(R.string.settings_clear_history))
             }
-            if (cleared) Text("Istoricul a fost șters.", modifier = Modifier.padding(top = 8.dp))
+            if (cleared) Text(stringResource(R.string.settings_cleared), modifier = Modifier.padding(top = 8.dp))
         }
 
-        Button(onClick = onBack, modifier = Modifier.padding(top = 32.dp)) { Text("Înapoi") }
+        Button(onClick = onBack, modifier = Modifier.padding(top = 32.dp)) { Text(stringResource(R.string.common_back)) }
     }
 
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Ștergeți tot istoricul?") },
-            text = { Text("Toate rapoartele salvate vor fi șterse definitiv.") },
+            title = { Text(stringResource(R.string.settings_clear_title)) },
+            text = { Text(stringResource(R.string.settings_clear_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
@@ -109,9 +145,27 @@ fun SettingsScreen(database: ReportDatabase, onBack: () -> Unit) {
                         database.deleteAll()
                         cleared = true
                     }
-                }) { Text("Șterge tot") }
+                }) { Text(stringResource(R.string.settings_clear_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Anulează") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
+    }
+}
+
+/** Un rând dintr-un grup de opțiuni: se selectează apăsând oriunde pe rând; butonul radio doar arată starea. */
+@Composable
+private fun OptionRow(selected: Boolean, onSelect: () -> Unit, title: String, description: String?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(modifier = Modifier.padding(start = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (description != null) Text(description, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

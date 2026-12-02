@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.DetectorulDeCreeps" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.DetectorulDeCreeps" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Aceeași culoare ca fundalul temei Compose, ca la pornire să nu apară un bliț de altă culoare. -->
+        <item name="android:windowBackground">#F6F8FB</item>
+    </style>
 </resources>

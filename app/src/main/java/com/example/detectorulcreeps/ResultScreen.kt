@@ -4,13 +4,16 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -21,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
@@ -64,77 +69,79 @@ fun ResultScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Rezultat", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.result_title), style = MaterialTheme.typography.titleLarge)
         if (demo) {
             Text(
-                "MOD DEMONSTRAȚIE: rezultat simulat, nu o scanare reală.",
+                stringResource(R.string.result_demo_banner),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
         RiskPanel(result.level, result.inconclusive)
-        result.coverageNote()?.let { note ->
+        coverageNote(result)?.let { note ->
+            val warning = MaterialTheme.riskColors.medium
             Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFFFE699)).padding(12.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(warning.container).padding(12.dp),
             ) {
-                Text("Scanare incompletă", style = MaterialTheme.typography.titleSmall, color = Color.Black)
+                Text("⚠ " + stringResource(R.string.result_incomplete_title), style = MaterialTheme.typography.titleSmall, color = warning.onContainer)
                 Text(
-                    "$note Un rezultat „risc scăzut” fără scanare nu înseamnă că nu există o cameră. Reveniți și scanați.",
+                    stringResource(R.string.result_incomplete_body, note),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.Black,
+                    color = warning.onContainer,
                 )
             }
         }
 
-        ScoreRow("Scor magnetic", result.magneticScore)
-        ScoreRow("Scor optic", result.opticScore)
-        ScoreRow("Scor combinat", result.combinedScore)
+        ScoreRow(stringResource(R.string.score_magnetic), result.magneticScore)
+        ScoreRow(stringResource(R.string.score_optic), result.opticScore)
+        ScoreRow(stringResource(R.string.score_combined), result.combinedScore)
 
         SuspectZones(result, snapshot)
         Text(
-            "Aplicația este o verificare preliminară, nu o garanție.",
+            stringResource(R.string.result_disclaimer),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 16.dp),
         )
 
-        Text("Salvează raportul", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
+        Text(stringResource(R.string.result_save_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
         if (saved) {
-            Text("Raportul a fost salvat.", modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.result_saved), modifier = Modifier.padding(top = 8.dp))
         } else {
+            val saveFailedText = stringResource(R.string.result_save_failed)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; error = null },
-                label = { Text("Nume (de ex. Hotel Cluj, camera 12)") },
+                label = { Text(stringResource(R.string.result_name_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it; error = null },
-                label = { Text("Notă (opțional)") },
+                label = { Text(stringResource(R.string.result_note_label)) },
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
             Button(
                 onClick = {
-                    error = validateReport(name, note)
+                    error = validateReport(name, note)?.let { context.reportErrorText(it) }
                     if (error == null) {
                         saving = true
                         scope.launch {
                             runCatching { onSave(name, note) }
                                 .onSuccess { saved = true }
-                                .onFailure { error = "Raportul nu a putut fi salvat." }
+                                .onFailure { error = saveFailedText }
                             saving = false
                         }
                     }
                 },
                 enabled = !saving && !result.noPhysicalScan,
                 modifier = Modifier.padding(top = 8.dp),
-            ) { Text("Salvează raportul") }
+            ) { Text(stringResource(R.string.result_save_title)) }
             if (result.noPhysicalScan) {
                 Text(
-                    "Raportul nu poate fi salvat: nu s-a făcut nicio scanare optică sau magnetică.",
+                    stringResource(R.string.result_cannot_save),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 4.dp),
@@ -143,94 +150,140 @@ fun ResultScreen(
         }
 
         Row(modifier = Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onRestart) { Text("Scanează din nou") }
-            Button(onClick = onHistory) { Text("Istoric") }
+            Button(onClick = onRestart) { Text(stringResource(R.string.result_scan_again)) }
+            Button(onClick = onHistory) { Text(stringResource(R.string.result_history)) }
         }
     }
 }
 
-fun RiskLevel.label(): String = when (this) {
-    RiskLevel.LOW -> "RISC SCĂZUT"
-    RiskLevel.MEDIUM -> "RISC MEDIU"
-    RiskLevel.HIGH -> "RISC RIDICAT"
+/** Nota despre scanările care lipsesc, în limba aplicației, sau null dacă ambele s-au făcut. */
+@Composable
+fun coverageNote(result: FusionResult): String? = when (result.missingScans) {
+    emptyList<ScanKind>() -> null
+    listOf(ScanKind.OPTIC) -> stringResource(R.string.coverage_missing_optic)
+    listOf(ScanKind.MAGNETIC) -> stringResource(R.string.coverage_missing_magnetic)
+    else -> stringResource(R.string.coverage_missing_both)
 }
 
-fun RiskLevel.color(): Color = when (this) {
-    RiskLevel.LOW -> Color(0xFFC6E0B4)
-    RiskLevel.MEDIUM -> Color(0xFFFFE699)
-    RiskLevel.HIGH -> Color(0xFFF4B6B6)
+@Composable
+fun RiskLevel.label(): String = stringResource(
+    when (this) {
+        RiskLevel.LOW -> R.string.risk_low
+        RiskLevel.MEDIUM -> R.string.risk_medium
+        RiskLevel.HIGH -> R.string.risk_high
+    }
+)
+
+/** Culoarea de accent a nivelului (pentru puncte, bare, chenare), din tema curentă. */
+@Composable
+fun RiskLevel.color(): Color = MaterialTheme.riskColors.of(this).accent
+
+/** Semnul scurt care însoțește culoarea, ca nivelul să se vadă și fără a deosebi culorile. */
+private fun RiskLevel.glyph(): String = when (this) {
+    RiskLevel.LOW -> "✓"
+    RiskLevel.MEDIUM -> "!"
+    RiskLevel.HIGH -> "⚠"
 }
 
-private fun RiskLevel.explanation(): String = when (this) {
-    RiskLevel.LOW -> "Niciun modul nu a semnalat indicii."
-    RiskLevel.MEDIUM -> "Un singur indiciu (un modul sau rețeaua). Verificați zona."
-    RiskLevel.HIGH -> "Mai multe indicii coincid. Verificați atent zona."
-}
+@Composable
+private fun RiskLevel.explanation(): String = stringResource(
+    when (this) {
+        RiskLevel.LOW -> R.string.risk_low_expl
+        RiskLevel.MEDIUM -> R.string.risk_medium_expl
+        RiskLevel.HIGH -> R.string.risk_high_expl
+    }
+)
 
 /** Panoul colorat cu nivelul de risc. */
 @Composable
 fun RiskPanel(level: RiskLevel, inconclusive: Boolean = false) {
+    val colors = if (inconclusive) MaterialTheme.riskColors.neutral else MaterialTheme.riskColors.of(level)
     Column(
         modifier = Modifier
             .padding(vertical = 16.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (inconclusive) Color(0xFFE0E0E0) else level.color())
+            .background(colors.container)
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(if (inconclusive) "NECONCLUDENT" else level.label(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.Black)
+        Box(
+            modifier = Modifier.size(56.dp).clip(CircleShape).background(colors.accent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (inconclusive) "?" else level.glyph(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.onAccent,
+            )
+        }
         Text(
-            if (inconclusive) "Scanare incompletă, deci nu se poate spune că riscul este scăzut." else level.explanation(),
-            color = Color.Black, modifier = Modifier.padding(top = 4.dp))
+            if (inconclusive) stringResource(R.string.risk_inconclusive) else level.label(),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = colors.onContainer,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        Text(
+            if (inconclusive) stringResource(R.string.risk_inconclusive_expl) else level.explanation(),
+            color = colors.onContainer,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
 @Composable
 fun SuspectZones(result: FusionResult, snapshot: Bitmap?) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text("Zone suspecte", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
+        Text(stringResource(R.string.zones_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp))
         when {
-            !result.magneticFlag && !result.opticFlag && !result.networkFlag -> Text("Nicio zonă suspectă.")
+            !result.magneticFlag && !result.opticFlag && !result.networkFlag -> Text(stringResource(R.string.zones_none))
             else -> {
-                if (result.networkFlag) Text("• Dispozitiv din rețea care se comportă ca o cameră")
-                if (result.magneticFlag) Text("• Câmp magnetic anormal (aparat electronic activ în apropiere)")
-                if (result.opticFlag) Text("• Punct luminos de tip lentilă (posibilă cameră)")
+                if (result.networkFlag) Text(stringResource(R.string.zones_network))
+                if (result.magneticFlag) Text(stringResource(R.string.zones_magnetic))
+                if (result.opticFlag) Text(stringResource(R.string.zones_optic))
             }
         }
         if (result.networkDevices.isNotBlank()) {
-            Text("Dispozitive suspecte din rețea:", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.zones_network_devices), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             result.networkDevices.lines().forEach { Text("  $it", style = MaterialTheme.typography.bodySmall) }
         }
         Text(
-            if (result.networkComplete) "Triaj de rețea: complet."
-            else "Triaj de rețea: incomplet sau nerulat. Nivelul de risc nu a fost coborât din acest motiv.",
+            stringResource(if (result.networkComplete) R.string.zones_triage_complete else R.string.zones_triage_incomplete),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 8.dp),
         )
         result.angleCheck?.let {
-            Text("Verificarea unghiului: ${it.label()}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.zones_angle, it.label()), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
         }
         val zones = zonesFromText(result.checkedZones)
         Text(
-            if (zones.isEmpty()) "Zone prioritare bifate: niciuna."
-            else "Zone prioritare bifate (${zones.size} din ${PRIORITY_ZONES.size}): ${zones.joinToString()}.",
+            if (zones.isEmpty()) stringResource(R.string.zones_checked_none)
+            else stringResource(
+                R.string.zones_checked, zones.size, PRIORITY_ZONES.size,
+                zones.map { zoneLabel(it) }.joinToString(),
+            ),
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(top = 8.dp),
         )
         val unchecked = PRIORITY_ZONES.filter { it !in zones }
         if (unchecked.isNotEmpty()) {
-            Text("Încă neverificate: ${unchecked.joinToString()}.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(R.string.zones_unchecked, unchecked.map { zoneLabel(it) }.joinToString()),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         if (snapshot != null) {
             Text(
-                "Cadrul cu scorul optic cel mai mare. Punctele luminoase sunt încadrate cu roșu:",
+                stringResource(R.string.zones_snapshot_caption),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 8.dp),
             )
             Image(
                 bitmap = snapshot.asImageBitmap(),
-                contentDescription = "Zona suspectă, cu chenar roșu pe punctele luminoase",
+                contentDescription = stringResource(R.string.zones_snapshot_desc),
                 modifier = Modifier
                     .padding(top = 8.dp)
                     .fillMaxWidth()

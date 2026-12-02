@@ -31,12 +31,15 @@ data class WifiNetworkInfo(val ssid: String, val rssi: Int) {
     val kind: SsidKind get() = classifySsid(ssid)
 }
 
-/** Puterea semnalului în cuvinte; pragurile sunt orientative, pentru că depind de telefon și de pereți. */
-fun signalLabel(rssi: Int): String = when {
-    rssi >= -50 -> "foarte puternic (probabil la câțiva metri)"
-    rssi >= -60 -> "puternic"
-    rssi >= -70 -> "mediu"
-    else -> "slab"
+/** Puterea semnalului în patru trepte; textul fiecărei trepte este în resurse (`wifi_signal_*`). */
+enum class SignalLevel { VERY_STRONG, STRONG, MEDIUM, WEAK }
+
+/** Treapta semnalului; pragurile sunt orientative, pentru că depind de telefon și de pereți. */
+fun signalLevel(rssi: Int): SignalLevel = when {
+    rssi >= -50 -> SignalLevel.VERY_STRONG
+    rssi >= -60 -> SignalLevel.STRONG
+    rssi >= -70 -> SignalLevel.MEDIUM
+    else -> SignalLevel.WEAK
 }
 
 /** Procentul pentru bara de semnal, între 0 (−100 dBm sau mai slab) și 100 (−40 dBm sau mai puternic). */

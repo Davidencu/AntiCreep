@@ -37,14 +37,15 @@ data class FusionResult(
     val inconclusive: Boolean get() = level == RiskLevel.LOW && incomplete
 }
 
-/** Ce lipsește din scanare, în cuvinte, sau null dacă ambele scanări s-au făcut. */
-fun FusionResult.coverageNote(): String? {
-    val missing = buildList {
-        if (!opticScanned) add("scanarea optică")
-        if (!magneticScanned) add("scanarea magnetică")
+/** Scanările fizice care pot lipsi dintr-un rezultat. */
+enum class ScanKind { OPTIC, MAGNETIC }
+
+/** Ce scanări lipsesc, în ordinea optică, magnetică; listă goală dacă ambele s-au făcut. */
+val FusionResult.missingScans: List<ScanKind>
+    get() = buildList {
+        if (!opticScanned) add(ScanKind.OPTIC)
+        if (!magneticScanned) add(ScanKind.MAGNETIC)
     }
-    return if (missing.isEmpty()) null else "Nu s-a făcut ${missing.joinToString(" și ")}."
-}
 
 /**
  * Combină modulele. Fiecare modul fizic (magnetic, optic) "semnalează" dacă scorul lui depășește [threshold];

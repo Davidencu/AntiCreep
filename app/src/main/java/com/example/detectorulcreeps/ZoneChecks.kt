@@ -1,6 +1,13 @@
 package com.example.detectorulcreeps
 
-/** Locurile în care sunt ascunse cel mai des camerele; utilizatorul le bifează pe măsură ce le verifică. */
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+
+/**
+ * Locurile în care sunt ascunse cel mai des camerele; utilizatorul le bifează pe măsură ce le verifică.
+ * Textele de aici sunt chei stabile: se salvează în rapoarte, deci nu se schimbă niciodată, în nicio limbă.
+ * Ce vede utilizatorul vine din [zoneLabel].
+ */
 val PRIORITY_ZONES = listOf(
     "Detector de fum",
     "Încărcătoare și prize",
@@ -11,6 +18,21 @@ val PRIORITY_ZONES = listOf(
     "Televizor și boxe",
     "Lămpi și veioze",
 )
+
+private val ZONE_LABELS = mapOf(
+    "Detector de fum" to R.string.zone_smoke,
+    "Încărcătoare și prize" to R.string.zone_chargers,
+    "Ceasuri și radio" to R.string.zone_clocks,
+    "Rame și tablouri" to R.string.zone_frames,
+    "Oglinzi" to R.string.zone_mirrors,
+    "Aer condiționat" to R.string.zone_ac,
+    "Televizor și boxe" to R.string.zone_tv,
+    "Lămpi și veioze" to R.string.zone_lamps,
+)
+
+/** Numele zonei în limba aplicației. O cheie necunoscută (dintr-un raport mai vechi) se arată așa cum este. */
+@Composable
+fun zoneLabel(key: String): String = ZONE_LABELS[key]?.let { stringResource(it) } ?: key
 
 /** Zonele bifate, în ordinea din listă, ca text salvat în raport (câte una pe linie). */
 fun zonesToText(checked: Set<String>): String = PRIORITY_ZONES.filter { it in checked }.joinToString("\n")
@@ -29,11 +51,14 @@ enum class AngleVerdict {
     INCONCLUSIVE,
 }
 
-fun AngleVerdict.label(): String = when (this) {
-    AngleVerdict.LENS_LIKE -> "Punctul a dispărut la înclinare: comportament de lentilă."
-    AngleVerdict.PERSISTENT -> "Punctul a rămas la înclinare: mai probabil un LED sau o sursă de lumină."
-    AngleVerdict.INCONCLUSIVE -> "Telefonul nu a fost înclinat destul; verificarea nu este concludentă."
-}
+@Composable
+fun AngleVerdict.label(): String = stringResource(
+    when (this) {
+        AngleVerdict.LENS_LIKE -> R.string.angle_lens
+        AngleVerdict.PERSISTENT -> R.string.angle_persistent
+        AngleVerdict.INCONCLUSIVE -> R.string.angle_inconclusive
+    }
+)
 
 /**
  * Verificarea unghiului (F8): retroreflexia unei lentile se vede doar când blițul și lentila sunt aproape

@@ -26,11 +26,11 @@ class SsidScanTest {
     }
 
     @Test
-    fun `semnalul este explicat in cuvinte`() {
-        assertTrue(signalLabel(-40).startsWith("foarte puternic"))
-        assertEquals("puternic", signalLabel(-55))
-        assertEquals("mediu", signalLabel(-65))
-        assertEquals("slab", signalLabel(-85))
+    fun `semnalul este impartit in patru trepte`() {
+        assertEquals(SignalLevel.VERY_STRONG, signalLevel(-40))
+        assertEquals(SignalLevel.STRONG, signalLevel(-55))
+        assertEquals(SignalLevel.MEDIUM, signalLevel(-65))
+        assertEquals(SignalLevel.WEAK, signalLevel(-85))
     }
 
     @Test
