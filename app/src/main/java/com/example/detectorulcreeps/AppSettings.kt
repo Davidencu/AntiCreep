@@ -37,6 +37,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(VIBRATION, true)
         set(value) = prefs.edit().putBoolean(VIBRATION, value).apply()
 
+    /** Modul de colectare a datelor pentru rețeaua neuronală: butoane de salvare pe ecranul optic. */
+    var collectDataset: Boolean
+        get() = prefs.getBoolean(COLLECT_DATASET, false)
+        set(value) = prefs.edit().putBoolean(COLLECT_DATASET, value).apply()
+
     /** Pragul de la care un modul semnalează (folosit de fuziune). */
     var threshold: Float
         get() = clampThreshold(prefs.getFloat(THRESHOLD, DEFAULT_THRESHOLD))
@@ -47,5 +52,6 @@ class AppSettings(context: Context) {
         const val THRESHOLD = "prag"
         const val THEME_MODE = "tema"
         const val LANGUAGE = "limba"
+        const val COLLECT_DATASET = "colectare_date"
     }
 }

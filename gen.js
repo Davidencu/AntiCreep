@@ -114,7 +114,7 @@ c.push(h1('3. Descrierea funcționalităților'));
 c.push(p('Structura aplicației, pe ecrane și funcționalități:'));
 c.push(sec('1. Ecran de start'));
 c.push(b('La fiecare pornire, o fereastră de avertizare: aplicația nu garantează 100% că găsește o cameră; se închide cu „Am înțeles”',1));
-c.push(b('Buton „Începe scanarea”',1));c.push(b('Acces la Istoric rapoarte, Setări, Ghid și Despre și la Rețele Wi-Fi de cameră',1));
+c.push(b('Buton „Începe scanarea”',1));c.push(b('Acces la Istoric rapoarte, Setări, Ghid și Despre, Rețele Wi-Fi de cameră și Dispozitive Bluetooth',1));
 c.push(sec('2. Pregătire'));
 c.push(b('Avertisment: aplicația este o verificare preliminară, nu o garanție',1));
 c.push(b('Sfaturi: scoate husa cu magneți, stai departe de aparate la calibrare, stinge lumina, mișcă telefonul lent',1));
@@ -151,10 +151,13 @@ c.push(b('Explicația principiilor de detecție, limitările aplicației și inf
 c.push(sec('11. Rețele Wi-Fi de cameră'));
 c.push(b('Listează rețelele Wi-Fi din jur cu puterea semnalului; cele cu nume de cameră („IPC-…”, „YI-…”, „Camera-…”) apar primele',1));
 c.push(b('Nu intră în nivelul de risc: o rețea cu nume de cameră poate fi a unui vecin. Android limitează scanările la 4 la fiecare 2 minute',1));
+c.push(sec('12. Dispozitive Bluetooth'));
+c.push(b('Scanează 8 secunde dispozitivele Bluetooth Low Energy din jur, cu puterea semnalului; cele cu nume de cameră apar primele, cele fără nume la final',1));
+c.push(b('Nu intră în nivelul de risc: majoritatea camerelor ascunse folosesc Wi-Fi, iar numele Bluetooth pot înșela',1));
 c.push(h2('3.1 Stadiul implementării'));
-c.push(p('Tabelul de mai jos arată ce funcționează deja în aplicație și ce urmează. Codul compilează și are 153 de teste unitare care trec; senzorii au fost verificați pe un telefon Android, dar acuratețea detecției nu a fost măsurată, iar triajul de rețea nu are încă o verificare într-o rețea reală.'));
+c.push(p('Tabelul de mai jos arată ce funcționează deja în aplicație și ce urmează. Codul compilează și are 164 de teste unitare care trec; senzorii au fost verificați pe un telefon Android, dar acuratețea detecției nu a fost măsurată, iar triajul de rețea nu are încă o verificare într-o rețea reală.'));
 c.push(table([3800,1700,4138],['Funcționalitate','Stare','Observații'],[
- ['Start, Pregătire, Triaj de rețea, Scanare optică, Confirmare magnetică, Rezultat','implementat','11 ecrane în total, cu Istoric, Detalii raport, Setări, Ghid și Rețele Wi-Fi de cameră'],
+ ['Start, Pregătire, Triaj de rețea, Scanare optică, Confirmare magnetică, Rezultat','implementat','12 ecrane în total, cu Istoric, Detalii raport, Setări, Ghid, Rețele Wi-Fi de cameră și Dispozitive Bluetooth'],
  ['Magnetometru: calibrare, filtru, prag adaptiv, scor','implementat','Pragurile se reglează după testele pe telefon'],
  ['Retroreflexie prin diferența dintre cadre (F6)','implementat','Blițul clipește (500 ms aprins, 500 ms stins); rămâne și modul cu un singur cadru'],
  ['Filtre pentru alarme false la scanarea optică','implementat','Se resping becurile (deja luminoase fără bliț) și sclipirile pe fond luminos; chenarele apropiate se unesc; se confirmă doar punctele care rămân în același loc'],
@@ -178,7 +181,8 @@ c.push(table([3800,1700,4138],['Funcționalitate','Stare','Observații'],[
  ['Ecranul Setări (prag, vibrație, ștergere istoric)','implementat','Pragul se aplică scanărilor noi'],
  ['Ordinea pașilor: rețea, optic, magnetic','implementat','Confirmarea magnetică vine la zonele găsite optic'],
  ['Ghid și Despre','implementat','Metodele, limitările, ce faceți dacă găsiți ceva și informații despre proiect'],
- ['BLE și rețeaua neuronală (F14, F15)','opțional','Doar dacă rămâne timp'],
+ ['Rețeaua neuronală pentru lentile (F15)','parțial','Făcute: colectarea datelor din aplicație, scriptul de antrenare (MobileNetV3-small, transfer learning, export TFLite INT8) și rularea în aplicație cu LiteRT. Lipsește modelul antrenat, care cere date reale; fără el aplicația folosește doar detectorul clasic'],
+ ['Scanare Bluetooth Low Energy (F14)','implementat','Ecran separat, din Start: dispozitivele din jur cu puterea semnalului; numele de cameră apar primele; nu intră în nivelul de risc'],
 ]));
 c.push(sp());
 

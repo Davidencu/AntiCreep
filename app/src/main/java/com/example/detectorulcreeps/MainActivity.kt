@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { Start, Preparation, NetworkTriage, OpticScan, MagneticScan, Result, History, ReportDetail, Settings, Guide, WifiScan }
+private enum class Screen { Start, Preparation, NetworkTriage, OpticScan, MagneticScan, Result, History, ReportDetail, Settings, Guide, WifiScan, BleScan }
 
 @Composable
 private fun DetectorApp(
@@ -132,6 +132,7 @@ private fun DetectorApp(
             onSettings = { screen = Screen.Settings },
             onGuide = { screen = Screen.Guide },
             onWifiScan = { screen = Screen.WifiScan },
+            onBleScan = { screen = Screen.BleScan },
             onDemo = {
                 // Mod de demonstrație: simulează un rezultat RIDICAT (apăsare lungă pe titlu).
                 result = FusionModule(threshold = settings.threshold).fuse(0.9f, 0.9f)
@@ -208,6 +209,7 @@ private fun DetectorApp(
         )
         Screen.Guide -> GuideScreen(onBack = { screen = Screen.Start })
         Screen.WifiScan -> WifiScanScreen(onBack = { screen = Screen.Start })
+        Screen.BleScan -> BleScanScreen(onBack = { screen = Screen.Start })
         Screen.Settings -> SettingsScreen(
             database = database,
             themeMode = themeMode,
@@ -231,6 +233,7 @@ private fun StartScreen(
     onSettings: () -> Unit,
     onGuide: () -> Unit,
     onWifiScan: () -> Unit,
+    onBleScan: () -> Unit,
     onDemo: () -> Unit,
 ) {
     Column(
@@ -250,6 +253,7 @@ private fun StartScreen(
         )
         Button(onClick = onStart) { Text(stringResource(R.string.start_begin)) }
         Button(onClick = onWifiScan, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_wifi)) }
+        Button(onClick = onBleScan, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_ble)) }
         Button(onClick = onHistory, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_history)) }
         Button(onClick = onSettings, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_settings)) }
         Button(onClick = onGuide, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.start_guide)) }

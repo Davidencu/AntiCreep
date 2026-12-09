@@ -241,4 +241,29 @@
     <string name="guide_about_title">Despre</string>
     <string name="guide_about_1">Detectorul de Creeps (AntiCreep) este un proiect studențesc realizat de Popa Tijana și Păun David.</string>
     <string name="guide_about_2">Toate datele rămân pe telefon: rapoartele se salvează local, iar triajul de rețea sondează doar rețeaua locală.</string>
+    <!-- Rețeaua neuronală (F15) -->
+    <string name="nn_section_title">Rețea neuronală</string>
+    <string name="nn_model_active">Model încărcat: candidații sunt verificați și de rețeaua neuronală.</string>
+    <string name="nn_model_missing">Încă nu există model: aplicația folosește doar detectorul clasic. Strângeți date mai jos și antrenați modelul (vezi ml/README.md).</string>
+    <string name="nn_collect_title">Colectare date de antrenare</string>
+    <string name="nn_collect_desc">Adaugă la scanarea optică două butoane care salvează decupaje ale candidaților ca lentilă sau altceva.</string>
+    <string name="nn_collect_location">Salvate în %1$s (%2$d lentilă, %3$d altceva).</string>
+    <string name="optic_save_lens">Salvează: lentilă</string>
+    <string name="optic_save_other">Salvează: altceva</string>
+    <string name="optic_saved">Salvate %1$d decupaje (lentilă: %2$d, altceva: %3$d)</string>
+    <string name="optic_nothing_to_save">Niciun candidat în imagine de salvat.</string>
+    <string name="optic_nn_active">Rețea neuronală activă</string>
+    <!-- Bluetooth (F14) -->
+    <string name="start_ble">Dispozitive Bluetooth</string>
+    <string name="ble_intro">Unele camere se configurează prin Bluetooth și se anunță mereu. Lista arată dispozitivele Bluetooth din jur, cu puterea semnalului; cele cu nume de cameră apar primele.</string>
+    <string name="ble_no_permission">Fără permisiune, aplicația nu poate vedea dispozitivele Bluetooth din jur.</string>
+    <string name="ble_scanning">Se scanează dispozitivele Bluetooth (8 secunde)…</string>
+    <string name="ble_off">Bluetooth-ul este oprit. Porniți-l și repetați scanarea.</string>
+    <string name="ble_unsupported">Acest telefon nu are Bluetooth Low Energy.</string>
+    <string name="ble_failed">Scanarea Bluetooth a eșuat (cod %1$d). Încercați din nou peste câteva secunde.</string>
+    <string name="ble_none_found">Nu s-a găsit niciun dispozitiv Bluetooth. Pe telefoanele mai vechi trebuie pornită locația.</string>
+    <string name="ble_cameras_found">%1$d dispozitiv(e) cu nume de cameră. Nu e o dovadă: numele pot înșela.</string>
+    <string name="ble_no_cameras">%1$d dispozitiv(e), niciunul cu nume de cameră. Majoritatea camerelor ascunse folosesc Wi-Fi, nu Bluetooth.</string>
+    <string name="ble_row_camera">%1$s  ·  NUME DE CAMERĂ</string>
+    <string name="ble_unnamed">(fără nume)</string>
 </resources>

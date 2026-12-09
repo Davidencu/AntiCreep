@@ -25,6 +25,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // Modelul TensorFlow Lite se citește direct din APK (memorie mapată), deci nu trebuie comprimat.
+    androidResources {
+        noCompress += "tflite"
+    }
 }
 
 dependencies {
@@ -41,6 +45,7 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation(libs.litert)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.test.runner)

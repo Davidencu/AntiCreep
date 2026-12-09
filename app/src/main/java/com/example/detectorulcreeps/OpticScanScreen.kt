@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,7 +74,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.Executors
 
@@ -132,6 +137,29 @@ fun OpticScanScreen(
     var angleRunning by remember { mutableStateOf(false) }
     var angleProgress by remember { mutableStateOf(0f) }
     var angleVerdict by remember { mutableStateOf<AngleVerdict?>(null) }
+    // Rețeaua neuronală (dacă există un model antrenat) și colectarea de date pentru antrenare (din Setări).
+    val classifier = remember { LensClassifier.load(context) }
+    DisposableEffect(classifier) { onDispose { classifier?.close() } }
+    val collector = remember { if (AppSettings(context).collectDataset) DatasetCollector(context) else null }
+    val latestPatches = remember { AtomicReference<List<IntArray>>(emptyList()) }
+    var saveMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val savedText = stringResource(R.string.optic_saved)
+    val nothingText = stringResource(R.string.optic_nothing_to_save)
+    fun saveCrops(label: String) {
+        val patches = latestPatches.get()
+        val target = collector ?: return
+        if (patches.isEmpty()) {
+            saveMessage = nothingText
+            return
+        }
+        scope.launch {
+            val (saved, lens, other) = withContext(Dispatchers.IO) {
+                Triple(target.save(label, patches), target.count(DatasetCollector.LENS), target.count(DatasetCollector.OTHER))
+            }
+            saveMessage = String.format(savedText, saved, lens, other)
+        }
+    }
 
     LaunchedEffect(angleRunning) {
         if (!angleRunning) return@LaunchedEffect
@@ -215,6 +243,8 @@ fun OpticScanScreen(
                         mode = mode,
                         tooFast = tooFast,
                         session = session,
+                        classifier = classifier,
+                        latestPatches = if (collector != null) latestPatches else null,
                         onState = { newState ->
                             state = newState
                             if (newState.peakScore > peakBest) peakBest = newState.peakScore
@@ -267,11 +297,33 @@ fun OpticScanScreen(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (classifier != null) {
+                Text(
+                    stringResource(R.string.optic_nn_active),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
             // Controalele se derulează într-o zonă cu înălțime limitată, ca butoanele de jos să rămână vizibile.
             Column(
                 modifier = Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+            if (collector != null) {
+                // Colectarea de date: decupajele candidaților din imagine se salvează ca „lentilă” sau „altceva”.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(onClick = { saveCrops(DatasetCollector.LENS) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.optic_save_lens))
+                    }
+                    Button(onClick = { saveCrops(DatasetCollector.OTHER) }, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.optic_save_other))
+                    }
+                }
+                saveMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -416,6 +468,8 @@ private fun CameraPreview(
     mode: ScanMode,
     tooFast: Boolean,
     session: Int,
+    classifier: LensClassifier?,
+    latestPatches: AtomicReference<List<IntArray>>?,
     onState: (OpticState) -> Unit,
     onSnapshot: (Bitmap, Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -495,8 +549,17 @@ private fun CameraPreview(
                     val kept = detector.detect(frame).blobs.filter { isIsolated(frame, it) }
                     detectionOf(kept, display = mergeBlobs(kept))
                 }
+                // Pentru colectarea de date: decupajele tuturor candidaților din cadrul curent.
+                latestPatches?.set(raw.blobs.map { cropPatch(frame, it) })
                 // Doar punctele care rămân în același loc de la un cadru la altul se afișează și contează.
-                val stable = confirmedDetection(raw, tracker.update(raw.blobs))
+                val persistent = tracker.update(raw.blobs)
+                // Rețeaua neuronală, dacă există: respinge candidații pe care îi crede „altceva” și se mediază cu scorul clasic.
+                val judged = if (classifier != null) {
+                    combineWithModel(persistent, persistent.map { classifier.probability(cropPatch(frame, it)) })
+                } else {
+                    persistent
+                }
+                val stable = confirmedDetection(raw, judged)
                 val detection = stable.copy(blobs = stable.blobs.map { it.rotated(rotation) })
                 val state = processor.process(detection, aspect, tooBright)
                 // Imaginea se reface doar când scorul maxim crește, nu la fiecare cadru.

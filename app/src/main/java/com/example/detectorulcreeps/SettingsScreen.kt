@@ -48,6 +48,9 @@ fun SettingsScreen(
     val settings = remember { AppSettings(context) }
     var vibration by remember { mutableStateOf(settings.vibrationEnabled) }
     var threshold by remember { mutableFloatStateOf(settings.threshold) }
+    var collectDataset by remember { mutableStateOf(settings.collectDataset) }
+    val modelAvailable = remember { LensClassifier.isAvailable(context) }
+    val collector = remember { DatasetCollector(context) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var cleared by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -120,6 +123,42 @@ fun SettingsScreen(
                 threshold = DEFAULT_THRESHOLD
                 settings.threshold = DEFAULT_THRESHOLD
             }) { Text(stringResource(R.string.settings_threshold_reset)) }
+        }
+
+        // Rețeaua neuronală: dacă există un model și colectarea de date pentru antrenare.
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Text(stringResource(R.string.nn_section_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(if (modelAvailable) R.string.nn_model_active else R.string.nn_model_missing),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.nn_collect_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.nn_collect_desc), style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = collectDataset,
+                    onCheckedChange = {
+                        collectDataset = it
+                        settings.collectDataset = it
+                    },
+                )
+            }
+            if (collectDataset) {
+                Text(
+                    stringResource(
+                        R.string.nn_collect_location, collector.root.absolutePath,
+                        collector.count(DatasetCollector.LENS), collector.count(DatasetCollector.OTHER),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
 
         Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {

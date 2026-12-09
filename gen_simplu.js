@@ -106,7 +106,7 @@ c.push(h1('3. Descrierea funcționalităților'));
 c.push(p('Structura aplicației, pe ecrane și funcționalități:'));
 c.push(sec('1. Ecran de start'));
 c.push(b('La fiecare pornire, o fereastră de avertizare: aplicația nu garantează 100% că găsește o cameră; se închide cu „Am înțeles”',1));
-c.push(b('Buton „Începe scanarea”',1));c.push(b('Acces la Istoric rapoarte, la Setări și la Rețele Wi-Fi de cameră',1));
+c.push(b('Buton „Începe scanarea”',1));c.push(b('Acces la Istoric rapoarte, la Setări, la Rețele Wi-Fi de cameră și la Dispozitive Bluetooth',1));
 c.push(sec('2. Pregătire'));
 c.push(b('Avertisment: aplicația este o verificare preliminară, nu o garanție',1));
 c.push(b('Sfaturi: scoate husa cu magneți, stai departe de aparate la calibrare, mișcă telefonul lent',1));
@@ -145,6 +145,9 @@ c.push(b('Cum funcționează fiecare metodă, limitările aplicației, ce faceț
 c.push(sec('11. Rețele Wi-Fi de cameră'));
 c.push(b('Listează rețelele Wi-Fi din jur cu puterea semnalului; cele cu nume de cameră („IPC-…”, „YI-…”, „Camera-…”) apar primele',1));
 c.push(b('Nu intră în nivelul de risc: o rețea cu nume de cameră poate fi a unui vecin. Android limitează scanările la 4 la fiecare 2 minute',1));
+c.push(sec('12. Dispozitive Bluetooth'));
+c.push(b('Scanează 8 secunde dispozitivele Bluetooth Low Energy din jur, cu puterea semnalului; cele cu nume de cameră apar primele, cele fără nume la final',1));
+c.push(b('Nu intră în nivelul de risc: majoritatea camerelor ascunse folosesc Wi-Fi, iar numele Bluetooth pot înșela',1));
 
 // 4
 c.push(h1('4. Căi de utilizator și user stories'));

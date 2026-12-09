@@ -75,7 +75,7 @@ children.push(lead('Rezultatul.',
   'Fie n numărul modulelor care semnalează. Cu n = 0 riscul este scăzut, cu n = 1 mediu, cu n = 2 ridicat. Indiciul de rețea poate doar să ridice nivelul: doar el înseamnă risc mediu, iar n = 1 împreună cu el înseamnă risc ridicat. ' +
   'Un triaj de rețea incomplet nu coboară niciodată nivelul.'));
 children.push(lead('Pentru utilizator.',
-  'Aplicația are 11 ecrane. Pe lângă cele trei verificări, utilizatorul are un ecran de pregătire (cu nivelul luminii din încăpere, măsurat cu senzorul de lumină), ' +
+  'Aplicația are 12 ecrane. Pe lângă cele trei verificări, utilizatorul are un ecran de pregătire (cu nivelul luminii din încăpere, măsurat cu senzorul de lumină), ' +
   'o verificare a unghiului (o lentilă slăbește sau dispare când telefonul se înclină cu 15–25°, un LED rămâne), o listă de 8 zone obișnuite de verificat, cu bife, avertizare când telefonul se mișcă prea repede (giroscop), ' +
   'vibrație la risc ridicat, rapoarte salvate local în SQLite (creare, citire, editare, ștergere), setări, un ghid și un ecran separat cu rețelele Wi-Fi din jur și puterea semnalului lor (unele camere își fac propriul Wi-Fi, cu un nume ca „IPC-…”). Totul rulează pe telefon, fără server.'));
 children.push(p('Aplicația este scrisă în Kotlin, cu interfață Jetpack Compose, și folosește CameraX pentru cameră și bliț.'));
@@ -127,7 +127,7 @@ children.push(h2('2.5. Motivația echipei'));
 children.push(p(
   'Proiectul reunește mai multe domenii: aplicații Android cu senzori, procesare de imagine, rețele, baze de date locale și testare automată. ' +
   'Fiecare componentă poate fi verificată cu măsurători concrete: scorul optic al unui punct de test, detectarea unui dispozitiv cunoscut în rețea, abaterea magnetică față de fundal. ' +
-  'Aplicația are 153 de teste automate care trec pe calculator. Acuratețea detecției pe scenarii reale nu a fost însă măsurată încă.'));
+  'Aplicația are 164 de teste automate care trec pe calculator. Acuratețea detecției pe scenarii reale nu a fost însă măsurată încă.'));
 
 // ---------------------------------------------------------------- 3. Stadiul actual
 children.push(h1('3. Stadiul actual'));

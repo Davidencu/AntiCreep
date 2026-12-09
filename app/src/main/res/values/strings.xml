@@ -241,4 +241,29 @@
     <string name="guide_about_title">About</string>
     <string name="guide_about_1">Creep Detector (AntiCreep) is a student project by Popa Tijana and Păun David.</string>
     <string name="guide_about_2">All data stays on the phone: reports are saved locally, and the network triage only probes the local network.</string>
+    <!-- Rețeaua neuronală (F15) -->
+    <string name="nn_section_title">Neural network</string>
+    <string name="nn_model_active">Model loaded: lens candidates are also checked by the neural network.</string>
+    <string name="nn_model_missing">No model yet: the app uses only the classic detector. Collect data below and train the model (see ml/README.md).</string>
+    <string name="nn_collect_title">Collect training data</string>
+    <string name="nn_collect_desc">Adds two buttons to the optical scan that save image crops of the candidates as lens or other.</string>
+    <string name="nn_collect_location">Saved in %1$s (%2$d lens, %3$d other).</string>
+    <string name="optic_save_lens">Save: lens</string>
+    <string name="optic_save_other">Save: other</string>
+    <string name="optic_saved">Saved %1$d crops (lens: %2$d, other: %3$d)</string>
+    <string name="optic_nothing_to_save">No candidate in the image to save.</string>
+    <string name="optic_nn_active">Neural network active</string>
+    <!-- Bluetooth (F14) -->
+    <string name="start_ble">Bluetooth devices</string>
+    <string name="ble_intro">Some cameras are set up over Bluetooth and keep announcing themselves. The list shows nearby Bluetooth devices with their signal strength; those with a camera-like name come first.</string>
+    <string name="ble_no_permission">Without the permission, the app cannot see nearby Bluetooth devices.</string>
+    <string name="ble_scanning">Scanning Bluetooth devices (8 seconds)…</string>
+    <string name="ble_off">Bluetooth is off. Turn it on and repeat the scan.</string>
+    <string name="ble_unsupported">This phone does not support Bluetooth Low Energy.</string>
+    <string name="ble_failed">The Bluetooth scan failed (code %1$d). Try again in a few seconds.</string>
+    <string name="ble_none_found">No Bluetooth device was found. On older phones, location must be turned on.</string>
+    <string name="ble_cameras_found">%1$d device(s) with a camera-like name. Not proof: names can be misleading.</string>
+    <string name="ble_no_cameras">%1$d device(s), none with a camera-like name. Most hidden cameras use Wi-Fi, not Bluetooth.</string>
+    <string name="ble_row_camera">%1$s  ·  CAMERA-LIKE NAME</string>
+    <string name="ble_unnamed">(no name)</string>
 </resources>

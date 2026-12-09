@@ -164,7 +164,7 @@ const D = (f) => path.join(__dirname, f);
 // 7. Ecrane
 {
   const s = pres.addSlide({ masterName: 'CONTINUT' });
-  title(s, 'Cele 11 ecrane ale aplicației');
+  title(s, 'Cele 12 ecrane ale aplicației');
   const sc = [
     ['1', 'Start', 'Pornire scanare, acces la istoric'],
     ['2', 'Pregătire', 'Avertisment, sfaturi, lumina din încăpere'],
@@ -177,6 +177,7 @@ const D = (f) => path.join(__dirname, f);
     ['9', 'Setări', 'Prag, vibrație, ștergere istoric'],
     ['10', 'Ghid și Despre', 'Metode, limitări, ce faceți'],
     ['11', 'Rețele Wi-Fi', 'Nume de cameră, semnal'],
+    ['12', 'Bluetooth', 'Dispozitive din jur, semnal'],
   ];
   sc.forEach(([n, h, b], i) => {
     const col = i % 5, row = Math.floor(i / 5);
@@ -221,7 +222,7 @@ const D = (f) => path.join(__dirname, f);
 {
   const s = pres.addSlide({ masterName: 'CONTINUT' });
   title(s, 'Stadiul proiectului');
-  const stats = [['153', 'teste automate trec'], ['11', 'ecrane'], ['7', 'senzori și actuatoare']];
+  const stats = [['164', 'teste automate trec'], ['12', 'ecrane'], ['7', 'senzori și actuatoare']];
   stats.forEach(([n, l], i) => {
     const x = 0.6 + i * 4.1;
     s.addShape(pres.ShapeType.roundRect, { x, y: 1.6, w: 3.9, h: 1.9, rectRadius: 0.12, fill: { color: C.background2 }, line: { color: C.background2 }, objectName: 'Cifra ' + l });
@@ -231,8 +232,8 @@ const D = (f) => path.join(__dirname, f);
   s.addText('Pași următori', { x: 0.6, y: 3.9, w: 6, h: 0.5, fontFace: 'Cambria', fontSize: 22, bold: true, color: C.text1, margin: 0, isTextBox: true });
   s.addText([
     { text: 'Măsurarea acurateței pe telefon și ajustarea pragurilor', options: { bullet: true, breakLine: true } },
-    { text: 'Rețeaua neuronală pentru lentile (opțional, după ce detectorul clasic e măsurat)', options: { bullet: true, breakLine: true } },
-    { text: 'Scanare Bluetooth (opțional)', options: { bullet: true } },
+    { text: 'Rețeaua neuronală: strângerea datelor și antrenarea modelului (codul e gata)', options: { bullet: true, breakLine: true } },
+    { text: 'Test complet pe telefon cu noile funcții', options: { bullet: true } },
   ], { x: 0.6, y: 4.5, w: 12, h: 2.2, fontSize: 18, color: C.text2, paraSpaceAfter: 10, margin: 0, valign: 'top', isTextBox: true });
 }
 

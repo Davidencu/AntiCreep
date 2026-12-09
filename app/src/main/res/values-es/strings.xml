@@ -241,4 +241,29 @@
     <string name="guide_about_title">Acerca de</string>
     <string name="guide_about_1">Detector de Creeps (AntiCreep) es un proyecto estudiantil realizado por Popa Tijana y Păun David.</string>
     <string name="guide_about_2">Todos los datos permanecen en el teléfono: los informes se guardan localmente y el triaje de red solo sondea la red local.</string>
+    <!-- Rețeaua neuronală (F15) -->
+    <string name="nn_section_title">Red neuronal</string>
+    <string name="nn_model_active">Modelo cargado: la red neuronal también comprueba los candidatos.</string>
+    <string name="nn_model_missing">Todavía no hay modelo: la aplicación usa solo el detector clásico. Recoge datos abajo y entrena el modelo (ver ml/README.md).</string>
+    <string name="nn_collect_title">Recoger datos de entrenamiento</string>
+    <string name="nn_collect_desc">Añade al escaneo óptico dos botones que guardan recortes de los candidatos como lente u otra cosa.</string>
+    <string name="nn_collect_location">Guardados en %1$s (%2$d lente, %3$d otra cosa).</string>
+    <string name="optic_save_lens">Guardar: lente</string>
+    <string name="optic_save_other">Guardar: otra cosa</string>
+    <string name="optic_saved">Guardados %1$d recortes (lente: %2$d, otra cosa: %3$d)</string>
+    <string name="optic_nothing_to_save">No hay ningún candidato en la imagen para guardar.</string>
+    <string name="optic_nn_active">Red neuronal activa</string>
+    <!-- Bluetooth (F14) -->
+    <string name="start_ble">Dispositivos Bluetooth</string>
+    <string name="ble_intro">Algunas cámaras se configuran por Bluetooth y se anuncian siempre. La lista muestra los dispositivos Bluetooth cercanos con la intensidad de la señal; los que tienen nombre de cámara aparecen primero.</string>
+    <string name="ble_no_permission">Sin el permiso, la aplicación no puede ver los dispositivos Bluetooth cercanos.</string>
+    <string name="ble_scanning">Buscando dispositivos Bluetooth (8 segundos)…</string>
+    <string name="ble_off">El Bluetooth está apagado. Enciéndelo y repite la búsqueda.</string>
+    <string name="ble_unsupported">Este teléfono no tiene Bluetooth Low Energy.</string>
+    <string name="ble_failed">La búsqueda Bluetooth falló (código %1$d). Vuelve a intentarlo en unos segundos.</string>
+    <string name="ble_none_found">No se encontró ningún dispositivo Bluetooth. En teléfonos antiguos hay que activar la ubicación.</string>
+    <string name="ble_cameras_found">%1$d dispositivo(s) con nombre de cámara. No es una prueba: los nombres pueden engañar.</string>
+    <string name="ble_no_cameras">%1$d dispositivo(s), ninguno con nombre de cámara. La mayoría de las cámaras ocultas usan Wi-Fi, no Bluetooth.</string>
+    <string name="ble_row_camera">%1$s  ·  NOMBRE DE CÁMARA</string>
+    <string name="ble_unnamed">(sin nombre)</string>
 </resources>
