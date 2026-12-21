@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Detector de Creeps</string>
+    <string name="app_name">AntiCreep</string>
     <string name="common_back">Atrás</string>
     <string name="common_cancel">Cancelar</string>
     <string name="common_delete">Eliminar</string>
