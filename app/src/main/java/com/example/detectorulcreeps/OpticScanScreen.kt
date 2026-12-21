@@ -3,11 +3,21 @@ package com.example.detectorulcreeps
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.CaptureRequestOptions
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -89,11 +99,37 @@ private const val SETTLE_MS = 250L
 /** Un cadru cu blițul stins mai vechi de atât nu se mai compară (telefonul s-a mișcat între timp). */
 private const val MAX_OFF_AGE_MS = 1500L
 
+/** Cel mai devreme după aprinderea blițului la care se acceptă expunerea automată ca stabilizată. */
+private const val AE_MIN_WAIT_MS = 500L
+/** Cel mai târziu: dacă expunerea nu se stabilizează (sau telefonul nu raportează starea), se blochează oricum. */
+private const val AE_MAX_WAIT_MS = 2500L
+/** Cât se așteaptă ca blocarea expunerii să ajungă în cadre. */
+private const val AE_LOCK_SETTLE_MS = 300L
+private const val TAG = "OpticScan"
+
 /** Starea blițului, citită de analizorul de cadre pe alt fir. */
 private class TorchPhase {
     @Volatile var on: Boolean = true
     @Volatile var changedAt: Long = 0L
+    /** În modul diferență: expunerea e blocată, deci cadrele stins / aprins se pot compara. */
+    @Volatile var ready: Boolean = false
+    /** Din ultimul rezultat de captură: starea expunerii automate, timpul de expunere (ns) și ISO. */
+    @Volatile var aeState: Int? = null
+    @Volatile var exposureNs: Long? = null
+    @Volatile var iso: Int? = null
 }
+
+/** Expunerea automată s-a adaptat la lumina blițului (FLASH_REQUIRED înseamnă tot o expunere stabilă, doar întunecată). */
+private fun aeConverged(state: Int?): Boolean =
+    state == CaptureResult.CONTROL_AE_STATE_CONVERGED || state == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED
+
+/** Blochează expunerea și balansul de alb la valorile curente, ca blițul să nu mai schimbe expunerea. */
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
+private fun exposureLock(): CaptureRequestOptions =
+    CaptureRequestOptions.Builder()
+        .setCaptureRequestOption(CaptureRequest.CONTROL_AE_LOCK, true)
+        .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_LOCK, true)
+        .build()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -462,6 +498,7 @@ private fun ScanStatusBand(content: BandContent, details: String, modifier: Modi
     }
 }
 
+@androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
 @Composable
 private fun CameraPreview(
     torchOn: Boolean,
@@ -504,7 +541,16 @@ private fun CameraPreview(
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
             val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+            val previewBuilder = Preview.Builder()
+            // Rezultatele de captură spun când s-a adaptat expunerea automată și ce expunere are fiecare cadru.
+            Camera2Interop.Extender(previewBuilder).setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
+                override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+                    phase.aeState = result.get(CaptureResult.CONTROL_AE_STATE)
+                    phase.exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
+                    phase.iso = result.get(CaptureResult.SENSOR_SENSITIVITY)
+                }
+            })
+            val preview = previewBuilder.build().also { it.surfaceProvider = previewView.surfaceProvider }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
@@ -530,6 +576,11 @@ private fun CameraPreview(
                     ir.detection
                 } else if (differenceMode) {
                     val now = SystemClock.elapsedRealtime()
+                    if (!phase.ready) {
+                        // Expunerea încă se adaptează la bliț: cadrele stins / aprins nu sunt comparabile.
+                        lastOff = null
+                        return@setAnalyzer
+                    }
                     if (now - phase.changedAt < SETTLE_MS) return@setAnalyzer
                     if (currentTooFast) {
                         // Cadrul stins vechi nu se mai potrivește cu imaginea de acum.
@@ -579,19 +630,53 @@ private fun CameraPreview(
         onDispose {
             runCatching { providerFuture.get().unbindAll() }
             executor.shutdown()
+            // La o nouă legare (Resetare, alt mod) blocarea expunerii se reface de la zero.
+            camera = null
         }
     }
 
     LaunchedEffect(camera, torchOn, mode) {
-        val control = camera?.cameraControl ?: return@LaunchedEffect
+        val cam = camera ?: return@LaunchedEffect
+        val control = cam.cameraControl
         if (differenceMode) {
-            var on = true
-            while (true) {
-                control.enableTorch(on)
-                phase.on = on
-                phase.changedAt = SystemClock.elapsedRealtime()
-                delay(PHASE_MS)
-                on = !on
+            // Fără blocare, expunerea automată se readaptează la fiecare comutare a blițului. Pe întuneric durează mai mult
+            // decât o fază, deci cadrele aprinse ies albe, iar cele stinse zgomotoase, și diferența dintre ele nu mai spune nimic.
+            val camera2 = Camera2CameraControl.from(control)
+            try {
+                while (true) {
+                    phase.ready = false
+                    camera2.clearCaptureRequestOptions()
+                    // 1. Blițul se aprinde doar cu camera deschisă.
+                    while (cam.cameraInfo.cameraState.value?.type != CameraState.Type.OPEN) delay(50)
+                    // 2. Blițul aprins, iar expunerea automată se adaptează la el o singură dată.
+                    control.enableTorch(true)
+                    phase.on = true
+                    val start = SystemClock.elapsedRealtime()
+                    phase.changedAt = start
+                    phase.aeState = null
+                    delay(AE_MIN_WAIT_MS)
+                    while (!aeConverged(phase.aeState) && SystemClock.elapsedRealtime() - start < AE_MAX_WAIT_MS) delay(50)
+                    // 3. Expunerea se blochează: de acum blițul schimbă doar lumina din încăpere, nu și expunerea.
+                    camera2.setCaptureRequestOptions(exposureLock())
+                    delay(AE_LOCK_SETTLE_MS)
+                    Log.d(TAG, "Expunere blocată după ${SystemClock.elapsedRealtime() - start} ms: " +
+                        "${phase.exposureNs} ns, ISO ${phase.iso}, AE ${phase.aeState}")
+                    phase.ready = true
+                    // 4. Blițul clipește cât timp camera e deschisă; dacă se închide (aplicația în fundal), se reia de la 1.
+                    var on = false
+                    while (cam.cameraInfo.cameraState.value?.type == CameraState.Type.OPEN) {
+                        control.enableTorch(on)
+                        phase.on = on
+                        phase.changedAt = SystemClock.elapsedRealtime()
+                        delay(PHASE_MS)
+                        // Verificare pe telefon (Logcat, eticheta OpticScan): expunerea și ISO trebuie să rămână la fel în ambele faze.
+                        Log.d(TAG, "Bliț ${if (on) "aprins" else "stins"}: ${phase.exposureNs} ns, ISO ${phase.iso}, AE ${phase.aeState}")
+                        on = !on
+                    }
+                }
+            } finally {
+                phase.ready = false
+                camera2.clearCaptureRequestOptions()
             }
         } else {
             // În infraroșu (camera frontală) nu există bliț, iar lumina aprinsă ar strica testul.
