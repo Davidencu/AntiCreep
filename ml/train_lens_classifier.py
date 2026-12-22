@@ -27,6 +27,7 @@ from PIL import Image
 
 PATCH_SIZE = 64  # aceeași valoare ca PATCH_SIZE din aplicație (LensPatch.kt)
 MODEL_INPUT = 96  # MobileNetV3 primește imaginea mărită la 96 x 96
+MIN_LENS_PROBABILITY = 0.15  # aceeași valoare ca MIN_LENS_PROBABILITY din aplicație (LensPatch.kt)
 LABELS = {"lens": 1, "other": 0}
 APP_ASSET = Path(__file__).resolve().parent.parent / "app" / "src" / "main" / "assets" / "lens_classifier.tflite"
 
@@ -128,6 +129,7 @@ def metrics(y_true: np.ndarray, prob: np.ndarray, threshold: float = 0.5) -> dic
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     return {
+        "threshold": threshold,
         "count": int(len(y_true)),
         "accuracy": (tp + tn) / max(1, len(y_true)),
         "precision": precision,
@@ -138,12 +140,15 @@ def metrics(y_true: np.ndarray, prob: np.ndarray, threshold: float = 0.5) -> dic
     }
 
 
-def to_tflite(tf, model, representative: np.ndarray) -> bytes:
+def to_tflite(tf, model, representative: np.ndarray, seed: int) -> bytes:
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
+    # Imaginile sunt încărcate întâi toate „lentilă”, apoi „altceva”: primele 200 ar fi aproape doar lentile,
+    # iar cuantizarea s-ar calibra greșit pentru „altceva”. De aceea eșantionul este amestecat.
+    picked = np.random.default_rng(seed).permutation(len(representative))[:200]
 
     def samples():
-        for img in representative[:200]:
+        for img in representative[picked]:
             yield [img[None].astype(np.float32)]
 
     converter.representative_dataset = samples
@@ -215,7 +220,7 @@ def main():
 
     args.out.mkdir(parents=True, exist_ok=True)
     keras_prob = model.predict(images[test], verbose=0).ravel()
-    model_bytes = to_tflite(tf, model, images[train])
+    model_bytes = to_tflite(tf, model, images[train], args.seed)
     tflite_prob = tflite_predict(tf, model_bytes, images[test])
 
     report = {
@@ -225,6 +230,9 @@ def main():
         "test_sessions": sorted(set(sessions[test].tolist())),
         "keras_test": metrics(labels[test], keras_prob),
         "tflite_int8_test": metrics(labels[test], tflite_prob),
+        # La pragul de respingere din aplicație: recall = câte lentile reale trec de rețea.
+        "keras_test_app_threshold": metrics(labels[test], keras_prob, MIN_LENS_PROBABILITY),
+        "tflite_int8_test_app_threshold": metrics(labels[test], tflite_prob, MIN_LENS_PROBABILITY),
         "tflite_size_kb": round(len(model_bytes) / 1024, 1),
     }
     model_path = args.out / "lens_classifier.tflite"
