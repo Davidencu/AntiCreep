@@ -146,8 +146,20 @@ class FrameDifferenceDetector(
     private val maxOffBrightness: Int = 150,
     /** Cât trebuie să iasă punctul în evidență față de împrejurimi în cadrul cu blițul aprins. */
     private val minContrast: Int = 80,
+    step: Int = 2,
+    minCells: Int = 4,
+    maxAreaFraction: Float = 0.01f,
+    maxAspect: Float = 1.7f,
+    minFill: Float = 0.5f,
 ) {
-    private val detector = RetroreflectionDetector(threshold = diffThreshold)
+    private val detector = RetroreflectionDetector(
+        threshold = diffThreshold,
+        step = step,
+        minCells = minCells,
+        maxAreaFraction = maxAreaFraction,
+        maxAspect = maxAspect,
+        minFill = minFill,
+    )
 
     fun detect(off: LumaFrame, on: LumaFrame): OpticDetection? {
         val diff = differenceFrame(off, on) ?: return null

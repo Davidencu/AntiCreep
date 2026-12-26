@@ -266,4 +266,30 @@
     <string name="ble_no_cameras">%1$d Gerät(e), keines mit Kameranamen. Die meisten versteckten Kameras nutzen WLAN, nicht Bluetooth.</string>
     <string name="ble_row_camera">%1$s  ·  KAMERANAME</string>
     <string name="ble_unnamed">(ohne Namen)</string>
+    <!-- Experimentelle Scanparameter -->
+    <string name="exp_section_title">Experimentelle Scanparameter</string>
+    <string name="exp_section_desc">Erkennungsparameter anpassen, um zu untersuchen, warum Kameras nicht erkannt werden. Änderungen werden nach Zurücksetzen oder beim Neuöffnen des Scans übernommen.</string>
+    <string name="exp_preset_label">Profil</string>
+    <string name="exp_preset_default">Standard</string>
+    <string name="exp_preset_default_desc">threshold 240 · step 2 · minCells 4 · maxArea 1%</string>
+    <string name="exp_preset_relaxed_all">Entspannt: Raster + Fläche</string>
+    <string name="exp_preset_relaxed_all_desc">step 1 · minCells 2 · maxArea 2% — für Linsen hinter Glas oder schwächere Reflexionen</string>
+    <string name="exp_preset_relaxed_grid">Entspannt: nur Raster</string>
+    <string name="exp_preset_relaxed_grid_desc">step 1 · minCells 3 — feinere Abtastung, gleicher Flächenfilter</string>
+    <string name="exp_preset_relaxed_area">Entspannt: nur Fläche</string>
+    <string name="exp_preset_relaxed_area_desc">step 2 · minCells 4 · maxArea 2% — erlaubt größere Flecken</string>
+    <string name="exp_preset_custom">Benutzerdefiniert</string>
+    <string name="exp_preset_custom_desc">Jeden Parameter einzeln unten einstellen</string>
+    <string name="exp_custom_params_title">Benutzerdefinierte Parameter (nach Zurücksetzen wirksam)</string>
+    <string name="exp_threshold">Helligkeitsschwelle: %1$d  (Standard 240)</string>
+    <string name="exp_step">Rasterschritt: %1$d  (Standard 2)</string>
+    <string name="exp_min_cells">Mindestzellen: %1$d  (Standard 4)</string>
+    <string name="exp_max_area">Max. Fläche: %1$s  (Standard 0.010)</string>
+    <string name="exp_max_aspect">Max. Seitenverhältnis: %1$s  (Standard 1.7)</string>
+    <string name="exp_min_fill">Min. Füllung: %1$s  (Standard 0.50)</string>
+    <string name="exp_diff_threshold">Differenzschwelle: %1$d  (Standard 80)</string>
+    <string name="exp_min_on">Min. Helligkeit (Blitz an): %1$d  (Standard 200)</string>
+    <string name="exp_max_off">Max. Helligkeit (Blitz aus): %1$d  (Standard 150)</string>
+    <string name="exp_min_contrast">Min. Kontrast: %1$d  (Standard 80)</string>
+    <string name="exp_reset_custom">Benutzerdefinierte Parameter zurücksetzen</string>
 </resources>

@@ -18,6 +18,7 @@ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
+import androidx.camera.core.TorchState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -213,7 +214,9 @@ fun OpticScanScreen(
 
     // Starea afișată utilizatorului. Doar aspectul: scorurile și pragul sunt aceleași ca înainte.
     val risk = MaterialTheme.riskColors
-    val threshold = remember { AppSettings(context).threshold }
+    val appSettings = remember { AppSettings(context) }
+    val threshold = remember { appSettings.threshold }
+    val scanParams = remember { if (appSettings.experimentalEnabled) appSettings.scanParams() else ScanParams() }
     // În modul diferență, cât timp telefonul se mișcă prea repede cadrele sunt ignorate, deci analiza stă pe loc.
     val paused = (tooFast && differenceMode) || (infrared && state.tooBright)
     val confirmed = !paused && state.blobCount > 0 && state.filteredScore >= threshold
@@ -281,6 +284,7 @@ fun OpticScanScreen(
                         session = session,
                         classifier = classifier,
                         latestPatches = if (collector != null) latestPatches else null,
+                        scanParams = scanParams,
                         onState = { newState ->
                             state = newState
                             if (newState.peakScore > peakBest) peakBest = newState.peakScore
@@ -507,6 +511,7 @@ private fun CameraPreview(
     session: Int,
     classifier: LensClassifier?,
     latestPatches: AtomicReference<List<IntArray>>?,
+    scanParams: ScanParams,
     onState: (OpticState) -> Unit,
     onSnapshot: (Bitmap, Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -530,8 +535,25 @@ private fun CameraPreview(
 
     DisposableEffect(lifecycleOwner, session, mode) {
         val executor = Executors.newSingleThreadExecutor()
-        val detector = RetroreflectionDetector()
-        val diffDetector = FrameDifferenceDetector()
+        val detector = RetroreflectionDetector(
+            threshold = scanParams.threshold,
+            step = scanParams.step,
+            minCells = scanParams.minCells,
+            maxAreaFraction = scanParams.maxAreaFraction,
+            maxAspect = scanParams.maxAspect,
+            minFill = scanParams.minFill,
+        )
+        val diffDetector = FrameDifferenceDetector(
+            diffThreshold = scanParams.diffThreshold,
+            minOnBrightness = scanParams.minOnBrightness,
+            maxOffBrightness = scanParams.maxOffBrightness,
+            minContrast = scanParams.minContrast,
+            step = scanParams.step,
+            minCells = scanParams.minCells,
+            maxAreaFraction = scanParams.maxAreaFraction,
+            maxAspect = scanParams.maxAspect,
+            minFill = scanParams.minFill,
+        )
         val irDetector = InfraredDetector()
         val tracker = BlobTracker()
         var lastOff: LumaFrame? = null
@@ -679,10 +701,38 @@ private fun CameraPreview(
                 camera2.clearCaptureRequestOptions()
             }
         } else {
-            // În infraroșu (camera frontală) nu există bliț, iar lumina aprinsă ar strica testul.
-            control.enableTorch(torchOn && !infrared)
+            // Blițul se pornește doar după ce camera este deschisă; altfel comanda e ignorată silențios.
+            while (cam.cameraInfo.cameraState.value?.type != CameraState.Type.OPEN) delay(50)
+            val camera2 = Camera2CameraControl.from(control)
+            // La fiecare comutare se pornește de la expunere automată deblocată.
+            camera2.clearCaptureRequestOptions()
+            val wantTorch = torchOn && !infrared
+            // O singură comandă nu este suficientă: sesiunea poate fi pregătită cu puțin întârziere
+            // față de starea OPEN, iar comanda este ignorată silențios. Se reîncearcă până când
+            // torchState confirmă (de obicei 1-2 încercări), apoi se oprește, ca AE să aibă liniște să convergă.
+            val torchDeadline = SystemClock.elapsedRealtime() + 1500L
+            while (SystemClock.elapsedRealtime() < torchDeadline) {
+                control.enableTorch(wantTorch)
+                delay(100L)
+                val confirmed = cam.cameraInfo.torchState.value
+                val reached = if (wantTorch) confirmed == TorchState.ON else confirmed != TorchState.ON
+                if (reached) break
+            }
             phase.on = torchOn
             phase.changedAt = SystemClock.elapsedRealtime()
+            if (wantTorch) {
+                // Fără blocare, într-o încăpere întunecată AE măsoară fundalul întunecat și tot deschide
+                // expunerea și ISO, iar zona luminată de torță iese albă. Ca în modul diferență, se așteaptă
+                // ca AE să se adapteze o dată la lumina torței, apoi se blochează expunerea la acea valoare.
+                val start = SystemClock.elapsedRealtime()
+                phase.aeState = null
+                delay(AE_MIN_WAIT_MS)
+                while (!aeConverged(phase.aeState) && SystemClock.elapsedRealtime() - start < AE_MAX_WAIT_MS) delay(50)
+                camera2.setCaptureRequestOptions(exposureLock())
+                delay(AE_LOCK_SETTLE_MS)
+                Log.d(TAG, "Single: expunere blocată după ${SystemClock.elapsedRealtime() - start} ms: " +
+                    "${phase.exposureNs} ns, ISO ${phase.iso}, AE ${phase.aeState}")
+            }
         }
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -54,6 +55,18 @@ fun SettingsScreen(
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     var cleared by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var experimentalEnabled by remember { mutableStateOf(settings.experimentalEnabled) }
+    var scanPreset by remember { mutableStateOf(settings.scanPreset) }
+    var customThreshold by remember { mutableFloatStateOf(settings.customThreshold.toFloat()) }
+    var customStep by remember { mutableFloatStateOf(settings.customStep.toFloat()) }
+    var customMinCells by remember { mutableFloatStateOf(settings.customMinCells.toFloat()) }
+    var customMaxAreaFraction by remember { mutableFloatStateOf(settings.customMaxAreaFraction) }
+    var customMaxAspect by remember { mutableFloatStateOf(settings.customMaxAspect) }
+    var customMinFill by remember { mutableFloatStateOf(settings.customMinFill) }
+    var customDiffThreshold by remember { mutableFloatStateOf(settings.customDiffThreshold.toFloat()) }
+    var customMinOnBrightness by remember { mutableFloatStateOf(settings.customMinOnBrightness.toFloat()) }
+    var customMaxOffBrightness by remember { mutableFloatStateOf(settings.customMaxOffBrightness.toFloat()) }
+    var customMinContrast by remember { mutableFloatStateOf(settings.customMinContrast.toFloat()) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -167,6 +180,190 @@ fun SettingsScreen(
                 Text(stringResource(R.string.settings_clear_history))
             }
             if (cleared) Text(stringResource(R.string.settings_cleared), modifier = Modifier.padding(top = 8.dp))
+        }
+
+        // ── Parametrii experimentali de scanare ────────────────────────────
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.exp_section_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.exp_section_desc), style = MaterialTheme.typography.bodyMedium)
+            }
+            Switch(
+                checked = experimentalEnabled,
+                onCheckedChange = { experimentalEnabled = it; settings.experimentalEnabled = it },
+            )
+        }
+
+        if (experimentalEnabled) {
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup()) {
+                Text(stringResource(R.string.exp_preset_label), style = MaterialTheme.typography.titleSmall)
+                ScanPreset.entries.forEach { preset ->
+                    OptionRow(
+                        selected = preset == scanPreset,
+                        onSelect = { scanPreset = preset; settings.scanPreset = preset },
+                        title = stringResource(preset.titleRes),
+                        description = stringResource(preset.descRes),
+                    )
+                }
+            }
+
+            if (scanPreset == ScanPreset.CUSTOM) {
+                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(stringResource(R.string.exp_custom_params_title), style = MaterialTheme.typography.titleSmall)
+
+                    Text(
+                        stringResource(R.string.exp_threshold, customThreshold.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    Slider(
+                        value = customThreshold,
+                        onValueChange = { customThreshold = it },
+                        onValueChangeFinished = {
+                            customThreshold = customThreshold.roundToInt().toFloat()
+                            settings.customThreshold = customThreshold.roundToInt()
+                        },
+                        valueRange = 180f..250f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_step, customStep.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customStep,
+                        onValueChange = { customStep = it },
+                        onValueChangeFinished = {
+                            customStep = customStep.roundToInt().toFloat()
+                            settings.customStep = customStep.roundToInt()
+                        },
+                        valueRange = 1f..3f,
+                        steps = 1,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_min_cells, customMinCells.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMinCells,
+                        onValueChange = { customMinCells = it },
+                        onValueChangeFinished = {
+                            customMinCells = customMinCells.roundToInt().toFloat()
+                            settings.customMinCells = customMinCells.roundToInt()
+                        },
+                        valueRange = 1f..8f,
+                        steps = 6,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_max_area, String.format(Locale.US, "%.3f", customMaxAreaFraction)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMaxAreaFraction,
+                        onValueChange = { customMaxAreaFraction = it },
+                        onValueChangeFinished = { settings.customMaxAreaFraction = customMaxAreaFraction },
+                        valueRange = 0.005f..0.030f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_max_aspect, String.format(Locale.US, "%.1f", customMaxAspect)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMaxAspect,
+                        onValueChange = { customMaxAspect = it },
+                        onValueChangeFinished = { settings.customMaxAspect = customMaxAspect },
+                        valueRange = 1.2f..3.0f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_min_fill, String.format(Locale.US, "%.2f", customMinFill)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMinFill,
+                        onValueChange = { customMinFill = it },
+                        onValueChangeFinished = { settings.customMinFill = customMinFill },
+                        valueRange = 0.2f..0.8f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_diff_threshold, customDiffThreshold.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    Slider(
+                        value = customDiffThreshold,
+                        onValueChange = { customDiffThreshold = it },
+                        onValueChangeFinished = {
+                            customDiffThreshold = customDiffThreshold.roundToInt().toFloat()
+                            settings.customDiffThreshold = customDiffThreshold.roundToInt()
+                        },
+                        valueRange = 20f..150f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_min_on, customMinOnBrightness.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMinOnBrightness,
+                        onValueChange = { customMinOnBrightness = it },
+                        onValueChangeFinished = {
+                            customMinOnBrightness = customMinOnBrightness.roundToInt().toFloat()
+                            settings.customMinOnBrightness = customMinOnBrightness.roundToInt()
+                        },
+                        valueRange = 100f..250f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_max_off, customMaxOffBrightness.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMaxOffBrightness,
+                        onValueChange = { customMaxOffBrightness = it },
+                        onValueChangeFinished = {
+                            customMaxOffBrightness = customMaxOffBrightness.roundToInt().toFloat()
+                            settings.customMaxOffBrightness = customMaxOffBrightness.roundToInt()
+                        },
+                        valueRange = 50f..200f,
+                    )
+
+                    Text(
+                        stringResource(R.string.exp_min_contrast, customMinContrast.roundToInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Slider(
+                        value = customMinContrast,
+                        onValueChange = { customMinContrast = it },
+                        onValueChangeFinished = {
+                            customMinContrast = customMinContrast.roundToInt().toFloat()
+                            settings.customMinContrast = customMinContrast.roundToInt()
+                        },
+                        valueRange = 10f..150f,
+                    )
+
+                    TextButton(onClick = {
+                        customThreshold = 240f; settings.customThreshold = 240
+                        customStep = 2f; settings.customStep = 2
+                        customMinCells = 4f; settings.customMinCells = 4
+                        customMaxAreaFraction = 0.01f; settings.customMaxAreaFraction = 0.01f
+                        customMaxAspect = 1.7f; settings.customMaxAspect = 1.7f
+                        customMinFill = 0.5f; settings.customMinFill = 0.5f
+                        customDiffThreshold = 80f; settings.customDiffThreshold = 80
+                        customMinOnBrightness = 200f; settings.customMinOnBrightness = 200
+                        customMaxOffBrightness = 150f; settings.customMaxOffBrightness = 150
+                        customMinContrast = 80f; settings.customMinContrast = 80
+                    }) { Text(stringResource(R.string.exp_reset_custom)) }
+                }
+            }
         }
 
         Button(onClick = onBack, modifier = Modifier.padding(top = 32.dp)) { Text(stringResource(R.string.common_back)) }
