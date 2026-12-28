@@ -216,7 +216,6 @@ fun OpticScanScreen(
     val risk = MaterialTheme.riskColors
     val appSettings = remember { AppSettings(context) }
     val threshold = remember { appSettings.threshold }
-    val scanParams = remember { if (appSettings.experimentalEnabled) appSettings.scanParams() else ScanParams() }
     // În modul diferență, cât timp telefonul se mișcă prea repede cadrele sunt ignorate, deci analiza stă pe loc.
     val paused = (tooFast && differenceMode) || (infrared && state.tooBright)
     val confirmed = !paused && state.blobCount > 0 && state.filteredScore >= threshold
@@ -284,7 +283,6 @@ fun OpticScanScreen(
                         session = session,
                         classifier = classifier,
                         latestPatches = if (collector != null) latestPatches else null,
-                        scanParams = scanParams,
                         onState = { newState ->
                             state = newState
                             if (newState.peakScore > peakBest) peakBest = newState.peakScore
@@ -511,7 +509,6 @@ private fun CameraPreview(
     session: Int,
     classifier: LensClassifier?,
     latestPatches: AtomicReference<List<IntArray>>?,
-    scanParams: ScanParams,
     onState: (OpticState) -> Unit,
     onSnapshot: (Bitmap, Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -535,25 +532,8 @@ private fun CameraPreview(
 
     DisposableEffect(lifecycleOwner, session, mode) {
         val executor = Executors.newSingleThreadExecutor()
-        val detector = RetroreflectionDetector(
-            threshold = scanParams.threshold,
-            step = scanParams.step,
-            minCells = scanParams.minCells,
-            maxAreaFraction = scanParams.maxAreaFraction,
-            maxAspect = scanParams.maxAspect,
-            minFill = scanParams.minFill,
-        )
-        val diffDetector = FrameDifferenceDetector(
-            diffThreshold = scanParams.diffThreshold,
-            minOnBrightness = scanParams.minOnBrightness,
-            maxOffBrightness = scanParams.maxOffBrightness,
-            minContrast = scanParams.minContrast,
-            step = scanParams.step,
-            minCells = scanParams.minCells,
-            maxAreaFraction = scanParams.maxAreaFraction,
-            maxAspect = scanParams.maxAspect,
-            minFill = scanParams.minFill,
-        )
+        val detector = RetroreflectionDetector()
+        val diffDetector = FrameDifferenceDetector(coreBrightness = 235)
         val irDetector = InfraredDetector()
         val tracker = BlobTracker()
         var lastOff: LumaFrame? = null

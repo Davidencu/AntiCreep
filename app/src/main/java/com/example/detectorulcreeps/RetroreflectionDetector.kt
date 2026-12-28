@@ -151,6 +151,8 @@ class FrameDifferenceDetector(
     maxAreaFraction: Float = 0.01f,
     maxAspect: Float = 1.7f,
     minFill: Float = 0.5f,
+    /** Dacă > 0, diferența se păstrează doar unde cadrul cu bliț e cel puțin atât de luminos (nucleul saturat). 0 = comportamentul vechi. */
+    private val coreBrightness: Int = 0,
 ) {
     private val detector = RetroreflectionDetector(
         threshold = diffThreshold,
@@ -162,7 +164,9 @@ class FrameDifferenceDetector(
     )
 
     fun detect(off: LumaFrame, on: LumaFrame): OpticDetection? {
-        val diff = differenceFrame(off, on) ?: return null
+        var diff = differenceFrame(off, on) ?: return null
+        // Rama lucioasă luminată de bliț se unește altfel cu lentila într-o regiune prea mare; nucleul saturat le desparte.
+        if (coreBrightness > 0) diff = keepSaturatedCore(diff, on, coreBrightness)
         val kept = detector.detect(diff).blobs.filter { blob ->
             val x = (blob.centerX * on.width).toInt().coerceIn(0, on.width - 1)
             val y = (blob.centerY * on.height).toInt().coerceIn(0, on.height - 1)
@@ -171,6 +175,14 @@ class FrameDifferenceDetector(
         // Punctele apropiate se unesc într-un singur chenar, dar scorul ține cont de câte erau.
         return detectionOf(kept, display = mergeBlobs(kept))
     }
+}
+
+private fun keepSaturatedCore(diff: LumaFrame, on: LumaFrame, core: Int): LumaFrame {
+    val out = ByteArray(diff.width * diff.height)
+    for (y in 0 until diff.height) for (x in 0 until diff.width) {
+        if (on.at(x, y) >= core) out[y * diff.width + x] = diff.at(x, y).toByte()
+    }
+    return LumaFrame(diff.width, diff.height, diff.width, out)
 }
 
 /** Starea modulului optic: scorul curent, netezit, și cel mai mare scor din scanare. */
